@@ -1710,18 +1710,18 @@ void WorldRenderer::renderScene(vk::CommandBuffer cmd_buf, SceneRenderPassInfo&&
       if (passHasFragmentStage(srpi.pass))
       {
         // @TODO: bind once
-        // cmd_buf.bindDescriptorSets(
-        //   vk::PipelineBindPoint::eGraphics,
-        //   pipe.getVkPipelineLayout(),
-        //   staticMeshPipeline->getProg(srpi.pass).dsetBinding("materialData"),
-        //   {materialDset.getVkSet()},
-        //   {});
-        // cmd_buf.bindDescriptorSets(
-        //   vk::PipelineBindPoint::eGraphics,
-        //   pipe.getVkPipelineLayout(),
-        //   etna::BINDLESS_SPACE,
-        //   {bindlessDset.getVkSet()},
-        //   {});
+        cmd_buf.bindDescriptorSets(
+          vk::PipelineBindPoint::eGraphics,
+          pipe.getVkPipelineLayout(),
+          staticMeshPipeline->getProg(srpi.pass).dsetBinding("materialData"),
+          {materialDset.getVkSet()},
+          {});
+        cmd_buf.bindDescriptorSets(
+          vk::PipelineBindPoint::eGraphics,
+          pipe.getVkPipelineLayout(),
+          etna::BINDLESS_SPACE,
+          {bindlessDset.getVkSet()},
+          {});
       }
 
       cmd_buf.bindPipeline(vk::PipelineBindPoint::eGraphics, pipe.getVkPipeline());
