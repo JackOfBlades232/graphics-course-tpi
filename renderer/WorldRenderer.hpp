@@ -344,6 +344,7 @@ private:
     bindlessSamplersDsetComp;
 
   etna::PersistentDescriptorSet bindlessDset;
+  etna::PersistentDescriptorSet materialDset;
 
   bool initialTransition = true; // @HACK
 

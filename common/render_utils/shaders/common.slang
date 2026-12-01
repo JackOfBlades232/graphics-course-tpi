@@ -301,6 +301,58 @@ func translation4x4(offs: float3) -> float4x4
   return m;
 }
 
+func inverse4x4(m: float4x4) -> float4x4
+{
+  let n11 = m[0][0];
+  let n12 = m[1][0];
+  let n13 = m[2][0];
+  let n14 = m[3][0];
+  let n21 = m[0][1];
+  let n22 = m[1][1];
+  let n23 = m[2][1];
+  let n24 = m[3][1];
+  let n31 = m[0][2];
+  let n32 = m[1][2];
+  let n33 = m[2][2];
+  let n34 = m[3][2];
+  let n41 = m[0][3];
+  let n42 = m[1][3];
+  let n43 = m[2][3];
+  let n44 = m[3][3];
+
+  let t11 = n23 * n34 * n42 - n24 * n33 * n42 + n24 * n32 * n43 - n22 * n34 * n43 - n23 * n32 * n44 + n22 * n33 * n44;
+  let t12 = n14 * n33 * n42 - n13 * n34 * n42 - n14 * n32 * n43 + n12 * n34 * n43 + n13 * n32 * n44 - n12 * n33 * n44;
+  let t13 = n13 * n24 * n42 - n14 * n23 * n42 + n14 * n22 * n43 - n12 * n24 * n43 - n13 * n22 * n44 + n12 * n23 * n44;
+  let t14 = n14 * n23 * n32 - n13 * n24 * n32 - n14 * n22 * n33 + n12 * n24 * n33 + n13 * n22 * n34 - n12 * n23 * n34;
+
+  let det = n11 * t11 + n21 * t12 + n31 * t13 + n41 * t14;
+  let idet = 1.f / det;
+
+  var ret: float4x4;
+
+  ret[0][0] = t11 * idet;
+  ret[0][1] = (n24 * n33 * n41 - n23 * n34 * n41 - n24 * n31 * n43 + n21 * n34 * n43 + n23 * n31 * n44 - n21 * n33 * n44) * idet;
+  ret[0][2] = (n22 * n34 * n41 - n24 * n32 * n41 + n24 * n31 * n42 - n21 * n34 * n42 - n22 * n31 * n44 + n21 * n32 * n44) * idet;
+  ret[0][3] = (n23 * n32 * n41 - n22 * n33 * n41 - n23 * n31 * n42 + n21 * n33 * n42 + n22 * n31 * n43 - n21 * n32 * n43) * idet;
+
+  ret[1][0] = t12 * idet;
+  ret[1][1] = (n13 * n34 * n41 - n14 * n33 * n41 + n14 * n31 * n43 - n11 * n34 * n43 - n13 * n31 * n44 + n11 * n33 * n44) * idet;
+  ret[1][2] = (n14 * n32 * n41 - n12 * n34 * n41 - n14 * n31 * n42 + n11 * n34 * n42 + n12 * n31 * n44 - n11 * n32 * n44) * idet;
+  ret[1][3] = (n12 * n33 * n41 - n13 * n32 * n41 + n13 * n31 * n42 - n11 * n33 * n42 - n12 * n31 * n43 + n11 * n32 * n43) * idet;
+
+  ret[2][0] = t13 * idet;
+  ret[2][1] = (n14 * n23 * n41 - n13 * n24 * n41 - n14 * n21 * n43 + n11 * n24 * n43 + n13 * n21 * n44 - n11 * n23 * n44) * idet;
+  ret[2][2] = (n12 * n24 * n41 - n14 * n22 * n41 + n14 * n21 * n42 - n11 * n24 * n42 - n12 * n21 * n44 + n11 * n22 * n44) * idet;
+  ret[2][3] = (n13 * n22 * n41 - n12 * n23 * n41 - n13 * n21 * n42 + n11 * n23 * n42 + n12 * n21 * n43 - n11 * n22 * n43) * idet;
+
+  ret[3][0] = t14 * idet;
+  ret[3][1] = (n13 * n24 * n31 - n14 * n23 * n31 + n14 * n21 * n33 - n11 * n24 * n33 - n13 * n21 * n34 + n11 * n23 * n34) * idet;
+  ret[3][2] = (n14 * n22 * n31 - n12 * n24 * n31 - n14 * n21 * n32 + n11 * n24 * n32 + n12 * n21 * n34 - n11 * n22 * n34) * idet;
+  ret[3][3] = (n12 * n23 * n31 - n13 * n22 * n31 + n13 * n21 * n32 - n11 * n23 * n32 - n12 * n21 * n33 + n11 * n22 * n33) * idet;
+
+  return ret;
+}
+
 func linearize_z(z: float, n: float, f: float) -> float
 {
   return (f * n) / (f - z * (f - n));
@@ -345,6 +397,24 @@ func adjust_viewproj_mat(params: ViewParams, data: ViewData) -> float4x4
   return mul(params.mView, pm);
 }
 
+func adjust_prev_viewproj_mat(params: ViewParams, data: ViewData) -> float4x4
+{
+  if (!params.needDepthBounds)
+    return params.mPrevProjView;
+  let sceneMinZ = ordered_uint_to_float(data.prevMinViewZOrderedUint) - 0.001f;
+  let sceneMaxZ = ordered_uint_to_float(data.prevMaxViewZOrderedUint) + 0.001f;
+  let correctedNearZ = max(sceneMinZ, params.prevViewFrustum.nearZ);
+  let correctedFarZ = min(sceneMaxZ, params.prevViewFrustum.farZ);
+  let znr = params.needReverseZ ? correctedFarZ : correctedNearZ;
+  let zfr = params.needReverseZ ? correctedNearZ : correctedFarZ;
+  var pm: float4x4 = params.mPrevProj;
+  if (params.type == ViewType.PERSPECTIVE)
+    patch_depth_bounds_persp(pm, znr, zfr);
+  else // ORTHO
+    patch_depth_bounds_ortho(pm, znr, zfr);
+  return mul(params.mPrevView, pm);
+}
+
 func get_frustum_split(p: ViewParams, i: uint) -> float
 {
   let comp = i & 3;
@@ -368,9 +438,59 @@ func depth_and_tc_to_pos(depth: float, tc: float2, ivpm: float4x4) -> float3
   return posHom.xyz / posHom.w;
 }
 
+func unjitter_surface_texcoord(tc: float2, params: ViewParams) -> float2
+{
+  return tc - params.subpixelUvJitterX * ddx(tc) - params.subpixelUvJitterY * ddy(tc);
+}
+
+func calc_motion_vector(
+  frag_coord: float2, res: float2, prev_ndc_coord: float2,
+  cur_jitter: float2, prev_jitter: float2, taa_ema_coeff: float) -> float3
+{
+  let curUvUnjittered = frag_coord / res - cur_jitter;
+  let prevUvUnjittered = 0.5f * prev_ndc_coord + 0.5f - prev_jitter;
+  return float3(curUvUnjittered - prevUvUnjittered, taa_ema_coeff);
+}
+
+func get_subpixel_uv_jitter(params: ViewParams) -> float2
+{
+  return float2(params.subpixelUvJitterX, params.subpixelUvJitterY);
+}
+
 func unpack_tex_smp(id: TexSmpIdPair) -> uint2
 {
   return uint2(uint32_t(id) & 0xFFFF, uint32_t(id) >> 16);
+}
+
+struct BindlessSampler2D<T: ITexelElement> : ITexture2D
+{
+  DescriptorHandle<Texture2D<T>> tex;
+  DescriptorHandle<SamplerState> smp;
+
+  __init(TexSmpIdPair id)
+  {
+    let ids = unpack_tex_smp(id);
+    tex = DescriptorHandle<Texture2D<T>>(ids.x);
+    smp = DescriptorHandle<SamplerState>(ids.y);
+  }
+
+  func Sample(uv: float2) -> T
+  {
+    return nonuniform(tex).Sample(nonuniform(smp), uv);
+  }
+
+  func SampleLevel(uv: float2, level: float) -> T
+  {
+    return nonuniform(tex).SampleLevel(nonuniform(smp), uv, level);
+  }
+
+  func getSize() -> uint2
+  {
+    var width: uint;
+    var height: uint;
+    nonuniform(tex).GetDimensions(width, height);
+    return uint2(width, height);
+  }
 }
 
 struct BindlessSamplerCube<T: ITexelElement> : ITexture2D

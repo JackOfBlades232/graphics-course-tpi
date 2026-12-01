@@ -55,4 +55,6 @@ target_add_shaders_slang(renderer
   SHADER shaders/fog.slang fog_generate
   SHADER shaders/lighting.slang transfer_light_matrix
   SHADER shaders/gbuffer.slang postfx_vertex_main resolve
+  SHADER shaders/mesh.slang main_vs main_fs
+  SHADER shaders/mesh.slang depth_vs
 )

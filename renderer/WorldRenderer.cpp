@@ -269,54 +269,62 @@ void WorldRenderer::allocateResources(glm::uvec2 swapchain_resolution)
       .format = vk::Format::eR32G32B32A32Sfloat,
       .imageUsage = vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled});
 
-  defaultSampler = etna::Sampler(etna::Sampler::CreateInfo{
-    .name = "default_sampler", .minLod = 0.f, .maxLod = VK_LOD_CLAMP_NONE});
-  defaultWrapSampler = etna::Sampler(etna::Sampler::CreateInfo{
-    .addressMode = vk::SamplerAddressMode::eRepeat,
-    .name = "default_wrap_sampler",
-    .minLod = 0.f,
-    .maxLod = VK_LOD_CLAMP_NONE});
-  defaultMirrorSampler = etna::Sampler(etna::Sampler::CreateInfo{
-    .addressMode = vk::SamplerAddressMode::eMirroredRepeat,
-    .name = "default_mirror_sampler",
-    .minLod = 0.f,
-    .maxLod = VK_LOD_CLAMP_NONE});
+  defaultSampler = etna::Sampler(
+    etna::Sampler::CreateInfo{
+      .name = "default_sampler", .minLod = 0.f, .maxLod = VK_LOD_CLAMP_NONE});
+  defaultWrapSampler = etna::Sampler(
+    etna::Sampler::CreateInfo{
+      .addressMode = vk::SamplerAddressMode::eRepeat,
+      .name = "default_wrap_sampler",
+      .minLod = 0.f,
+      .maxLod = VK_LOD_CLAMP_NONE});
+  defaultMirrorSampler = etna::Sampler(
+    etna::Sampler::CreateInfo{
+      .addressMode = vk::SamplerAddressMode::eMirroredRepeat,
+      .name = "default_mirror_sampler",
+      .minLod = 0.f,
+      .maxLod = VK_LOD_CLAMP_NONE});
 
   constants.emplace(wc, [](size_t) {
-    return create_buffer(etna::Buffer::CreateInfo{
-      .size = sizeof(constantsData),
-      .bufferUsage = vk::BufferUsageFlagBits::eUniformBuffer,
-      .memoryUsage = VMA_MEMORY_USAGE_CPU_ONLY,
-      .allocationCreate = VMA_ALLOCATION_CREATE_MAPPED_BIT,
-      .name = "constants"});
+    return create_buffer(
+      etna::Buffer::CreateInfo{
+        .size = sizeof(constantsData),
+        .bufferUsage = vk::BufferUsageFlagBits::eUniformBuffer,
+        .memoryUsage = VMA_MEMORY_USAGE_CPU_ONLY,
+        .allocationCreate = VMA_ALLOCATION_CREATE_MAPPED_BIT,
+        .name = "constants"});
   });
   lights.emplace(wc, [](size_t) {
-    return create_buffer(etna::Buffer::CreateInfo{
-      .size = sizeof(sceneMgr->getLights()),
-      .bufferUsage = vk::BufferUsageFlagBits::eUniformBuffer,
-      .memoryUsage = VMA_MEMORY_USAGE_CPU_ONLY,
-      .allocationCreate = VMA_ALLOCATION_CREATE_MAPPED_BIT,
-      .name = "lights"});
+    return create_buffer(
+      etna::Buffer::CreateInfo{
+        .size = sizeof(sceneMgr->getLights()),
+        .bufferUsage = vk::BufferUsageFlagBits::eUniformBuffer,
+        .memoryUsage = VMA_MEMORY_USAGE_CPU_ONLY,
+        .allocationCreate = VMA_ALLOCATION_CREATE_MAPPED_BIT,
+        .name = "lights"});
   });
   prevLights = {};
 
-  lightMatricesBuf = create_buffer(etna::Buffer::CreateInfo{
-    .size = sizeof(LightMatrices),
-    .bufferUsage = vk::BufferUsageFlagBits::eStorageBuffer,
-    .memoryUsage = VMA_MEMORY_USAGE_GPU_ONLY,
-    .name = "light_matrices"});
+  lightMatricesBuf = create_buffer(
+    etna::Buffer::CreateInfo{
+      .size = sizeof(LightMatrices),
+      .bufferUsage = vk::BufferUsageFlagBits::eStorageBuffer,
+      .memoryUsage = VMA_MEMORY_USAGE_GPU_ONLY,
+      .name = "light_matrices"});
 
-  stubUniBuffer = create_buffer(etna::Buffer::CreateInfo{
-    .size = 16,
-    .bufferUsage = vk::BufferUsageFlagBits::eUniformBuffer,
-    .memoryUsage = VMA_MEMORY_USAGE_CPU_ONLY,
-    .allocationCreate = VMA_ALLOCATION_CREATE_MAPPED_BIT,
-    .name = "stub_uniform"});
-  stubStorageBuffer = create_buffer(etna::Buffer::CreateInfo{
-    .size = 16,
-    .bufferUsage = vk::BufferUsageFlagBits::eStorageBuffer,
-    .memoryUsage = VMA_MEMORY_USAGE_GPU_ONLY,
-    .name = "stub_storage"});
+  stubUniBuffer = create_buffer(
+    etna::Buffer::CreateInfo{
+      .size = 16,
+      .bufferUsage = vk::BufferUsageFlagBits::eUniformBuffer,
+      .memoryUsage = VMA_MEMORY_USAGE_CPU_ONLY,
+      .allocationCreate = VMA_ALLOCATION_CREATE_MAPPED_BIT,
+      .name = "stub_uniform"});
+  stubStorageBuffer = create_buffer(
+    etna::Buffer::CreateInfo{
+      .size = 16,
+      .bufferUsage = vk::BufferUsageFlagBits::eStorageBuffer,
+      .memoryUsage = VMA_MEMORY_USAGE_GPU_ONLY,
+      .name = "stub_storage"});
 
   createManagedImage(
     ssaoBuffer.curBuf(),
@@ -388,8 +396,9 @@ void WorldRenderer::loadScene(std::filesystem::path path)
     pointLightViews.reserve(sceneMgr->getLights().pointLightsCount);
     for (size_t i = 0; i < sceneMgr->getLights().pointLightsCount; ++i)
     {
-      pointLightViews.emplace_back(array_make<ViewContext, 6>(
-        [this, i] { return viewCtxMgr->alloc(fmt::format("point{}", i).c_str()); }));
+      pointLightViews.emplace_back(array_make<ViewContext, 6>([this, i] {
+        return viewCtxMgr->alloc(fmt::format("point{}", i).c_str());
+      }));
     }
   }
   if (!cfg.disableSpotLightsShadowsFeature)
@@ -405,8 +414,9 @@ void WorldRenderer::loadScene(std::filesystem::path path)
     directionalLightCascadeViews.reserve(sceneMgr->getLights().directionalLightsCount);
     for (size_t i = 0; i < sceneMgr->getLights().directionalLightsCount; ++i)
     {
-      directionalLightCascadeViews.emplace_back(array_make<ViewContext, CSM_CASCADE_COUNT>(
-        [this, i] { return viewCtxMgr->alloc(fmt::format("dir{}", i).c_str()); }));
+      directionalLightCascadeViews.emplace_back(
+        array_make<ViewContext, CSM_CASCADE_COUNT>(
+          [this, i] { return viewCtxMgr->alloc(fmt::format("dir{}", i).c_str()); }));
     }
   }
 
@@ -420,12 +430,13 @@ void WorldRenderer::loadScene(std::filesystem::path path)
         .name = "hr_fog_buffer",
         .format = vk::Format::eR16G16B16A16Sfloat,
         .imageUsage = vk::ImageUsageFlagBits::eStorage | vk::ImageUsageFlagBits::eSampled});
-    fog->source = create_buffer(etna::Buffer::CreateInfo{
-      .size = sizeof(FogSourceData),
-      .bufferUsage = vk::BufferUsageFlagBits::eUniformBuffer,
-      .memoryUsage = VMA_MEMORY_USAGE_CPU_ONLY,
-      .allocationCreate = VMA_ALLOCATION_CREATE_MAPPED_BIT,
-      .name = "fog_source"});
+    fog->source = create_buffer(
+      etna::Buffer::CreateInfo{
+        .size = sizeof(FogSourceData),
+        .bufferUsage = vk::BufferUsageFlagBits::eUniformBuffer,
+        .memoryUsage = VMA_MEMORY_USAGE_CPU_ONLY,
+        .allocationCreate = VMA_ALLOCATION_CREATE_MAPPED_BIT,
+        .name = "fog_source"});
     memcpy(fog->source.data(), &fog->sourceData, sizeof(fog->sourceData));
     createManagedImage(
       fog->perlinNoise,
@@ -449,12 +460,13 @@ void WorldRenderer::loadScene(std::filesystem::path path)
     terrain.emplace(TerrainRenderingData{});
 
     memcpy(&terrain->sourceData, &sceneMgr->getTerrainData(), sizeof(sceneMgr->getTerrainData()));
-    terrain->source = create_buffer(etna::Buffer::CreateInfo{
-      .size = sizeof(sceneMgr->getTerrainData()),
-      .bufferUsage = vk::BufferUsageFlagBits::eUniformBuffer,
-      .memoryUsage = VMA_MEMORY_USAGE_CPU_ONLY,
-      .allocationCreate = VMA_ALLOCATION_CREATE_MAPPED_BIT,
-      .name = "terrain_data"});
+    terrain->source = create_buffer(
+      etna::Buffer::CreateInfo{
+        .size = sizeof(sceneMgr->getTerrainData()),
+        .bufferUsage = vk::BufferUsageFlagBits::eUniformBuffer,
+        .memoryUsage = VMA_MEMORY_USAGE_CPU_ONLY,
+        .allocationCreate = VMA_ALLOCATION_CREATE_MAPPED_BIT,
+        .name = "terrain_data"});
 
     memcpy(terrain->source.data(), &terrain->sourceData, sizeof(terrain->sourceData));
 
@@ -491,10 +503,11 @@ void WorldRenderer::loadScene(std::filesystem::path path)
         .imageUsage = vk::ImageUsageFlagBits::eStorage | vk::ImageUsageFlagBits::eSampled,
         .layers = CLIPMAP_LEVEL_COUNT});
 
-    terrain->clipmapSampler = etna::Sampler(etna::Sampler::CreateInfo{
-      .filter = vk::Filter::eLinear,
-      .addressMode = vk::SamplerAddressMode::eRepeat,
-      .name = "terrain_clipmap_sampler"});
+    terrain->clipmapSampler = etna::Sampler(
+      etna::Sampler::CreateInfo{
+        .filter = vk::Filter::eLinear,
+        .addressMode = vk::SamplerAddressMode::eRepeat,
+        .name = "terrain_clipmap_sampler"});
 
     for (size_t i = 0; i < CLIPMAP_LEVEL_COUNT; ++i)
     {
@@ -548,11 +561,12 @@ void WorldRenderer::loadScene(std::filesystem::path path)
         uint32_t(i));
     }
 
-    terrain->chunkHeightBoundsBuf = create_buffer(etna::Buffer::CreateInfo{
-      .size = sizeof(ChunkHeightBoundsData),
-      .bufferUsage = vk::BufferUsageFlagBits::eStorageBuffer,
-      .memoryUsage = VMA_MEMORY_USAGE_GPU_ONLY,
-      .name = "terrain_chunk_height_bounds"});
+    terrain->chunkHeightBoundsBuf = create_buffer(
+      etna::Buffer::CreateInfo{
+        .size = sizeof(ChunkHeightBoundsData),
+        .bufferUsage = vk::BufferUsageFlagBits::eStorageBuffer,
+        .memoryUsage = VMA_MEMORY_USAGE_GPU_ONLY,
+        .name = "terrain_chunk_height_bounds"});
 
     queueClipmapInvalidation();
   }
@@ -568,22 +582,25 @@ void WorldRenderer::loadScene(std::filesystem::path path)
 
     vegetation.emplace(VegetationRenderingData{});
 
-    vegetation->culledChunkBuffer = create_buffer(etna::Buffer::CreateInfo{
-      .size = vegChunkBufferSizeBytes(),
-      .bufferUsage = vk::BufferUsageFlagBits::eStorageBuffer,
-      .memoryUsage = VMA_MEMORY_USAGE_GPU_ONLY,
-      .name = "vegetation_chunk_buffer"});
-    vegetation->indirectDispatchBuffer = create_buffer(etna::Buffer::CreateInfo{
-      .size = terrain->sourceData.detailCount * sizeof(IndirectDispatchCommand),
-      .bufferUsage =
-        vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eIndirectBuffer,
-      .memoryUsage = VMA_MEMORY_USAGE_GPU_ONLY,
-      .name = "vegetation_indirect_dispatch_buffer"});
-    vegetation->grassInstancesBuffer = create_buffer(etna::Buffer::CreateInfo{
-      .size = vegInstBufferSizeBytes(),
-      .bufferUsage = vk::BufferUsageFlagBits::eStorageBuffer,
-      .memoryUsage = VMA_MEMORY_USAGE_GPU_ONLY,
-      .name = "vegetation_instances_buffer"});
+    vegetation->culledChunkBuffer = create_buffer(
+      etna::Buffer::CreateInfo{
+        .size = vegChunkBufferSizeBytes(),
+        .bufferUsage = vk::BufferUsageFlagBits::eStorageBuffer,
+        .memoryUsage = VMA_MEMORY_USAGE_GPU_ONLY,
+        .name = "vegetation_chunk_buffer"});
+    vegetation->indirectDispatchBuffer = create_buffer(
+      etna::Buffer::CreateInfo{
+        .size = terrain->sourceData.detailCount * sizeof(IndirectDispatchCommand),
+        .bufferUsage =
+          vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eIndirectBuffer,
+        .memoryUsage = VMA_MEMORY_USAGE_GPU_ONLY,
+        .name = "vegetation_indirect_dispatch_buffer"});
+    vegetation->grassInstancesBuffer = create_buffer(
+      etna::Buffer::CreateInfo{
+        .size = vegInstBufferSizeBytes(),
+        .bufferUsage = vk::BufferUsageFlagBits::eStorageBuffer,
+        .memoryUsage = VMA_MEMORY_USAGE_GPU_ONLY,
+        .name = "vegetation_instances_buffer"});
   }
   else
   {
@@ -597,12 +614,13 @@ void WorldRenderer::loadScene(std::filesystem::path path)
     skybox.emplace(SkyboxRenderingData{});
 
     memcpy(&skybox->sourceData, &sceneMgr->getSkyboxData(), sizeof(sceneMgr->getSkyboxData()));
-    skybox->source = create_buffer(etna::Buffer::CreateInfo{
-      .size = sizeof(sceneMgr->getSkyboxData()),
-      .bufferUsage = vk::BufferUsageFlagBits::eUniformBuffer,
-      .memoryUsage = VMA_MEMORY_USAGE_CPU_ONLY,
-      .allocationCreate = VMA_ALLOCATION_CREATE_MAPPED_BIT,
-      .name = "skybox_data"});
+    skybox->source = create_buffer(
+      etna::Buffer::CreateInfo{
+        .size = sizeof(sceneMgr->getSkyboxData()),
+        .bufferUsage = vk::BufferUsageFlagBits::eUniformBuffer,
+        .memoryUsage = VMA_MEMORY_USAGE_CPU_ONLY,
+        .allocationCreate = VMA_ALLOCATION_CREATE_MAPPED_BIT,
+        .name = "skybox_data"});
 
     memcpy(skybox->source.data(), &skybox->sourceData, sizeof(skybox->sourceData));
   }
@@ -618,19 +636,21 @@ void WorldRenderer::loadScene(std::filesystem::path path)
     water.emplace(WaterRenderingData{});
 
     memcpy(&water->sourceData, &sceneMgr->getWaterData(), sizeof(sceneMgr->getWaterData()));
-    water->source = create_buffer(etna::Buffer::CreateInfo{
-      .size = sizeof(sceneMgr->getWaterData()),
-      .bufferUsage = vk::BufferUsageFlagBits::eUniformBuffer,
-      .memoryUsage = VMA_MEMORY_USAGE_CPU_ONLY,
-      .allocationCreate = VMA_ALLOCATION_CREATE_MAPPED_BIT,
-      .name = "water_data"});
+    water->source = create_buffer(
+      etna::Buffer::CreateInfo{
+        .size = sizeof(sceneMgr->getWaterData()),
+        .bufferUsage = vk::BufferUsageFlagBits::eUniformBuffer,
+        .memoryUsage = VMA_MEMORY_USAGE_CPU_ONLY,
+        .allocationCreate = VMA_ALLOCATION_CREATE_MAPPED_BIT,
+        .name = "water_data"});
     memcpy(water->source.data(), &water->sourceData, sizeof(water->sourceData));
 
-    water->caustics = create_buffer(etna::Buffer::CreateInfo{
-      .size = WATER_CAUSTIC_MAP_RES * WATER_CAUSTIC_MAP_RES * sizeof(uint32_t),
-      .bufferUsage = vk::BufferUsageFlagBits::eStorageBuffer,
-      .memoryUsage = VMA_MEMORY_USAGE_GPU_ONLY,
-      .name = "caustics_accum"});
+    water->caustics = create_buffer(
+      etna::Buffer::CreateInfo{
+        .size = WATER_CAUSTIC_MAP_RES * WATER_CAUSTIC_MAP_RES * sizeof(uint32_t),
+        .bufferUsage = vk::BufferUsageFlagBits::eStorageBuffer,
+        .memoryUsage = VMA_MEMORY_USAGE_GPU_ONLY,
+        .name = "caustics_accum"});
     createManagedImage(
       water->causticMap,
       etna::Image::CreateInfo{
@@ -732,7 +752,7 @@ void WorldRenderer::loadScene(std::filesystem::path path)
     spdlog::info("JB_water: water not present");
   }
 
-  auto fragProgInfo = etna::get_shader_program("static_mesh");
+  auto fragProgInfo = etna::get_shader_program("static_mesh"); // @TODO: remove hack
   auto compProgInfo = etna::get_shader_program("clipmap_gen");
 
   materialParamsDsetFrag = etna::create_persistent_descriptor_set(
@@ -753,8 +773,9 @@ void WorldRenderer::loadScene(std::filesystem::path path)
     etna::Image::ViewParams vps{};
     if (tex.getCreationFlags() & vk::ImageCreateFlagBits::eCubeCompatible)
       vps.type = vk::ImageViewType::eCube;
-    texBindings.emplace_back(etna::Binding{
-      0, tex.genBinding({}, vk::ImageLayout::eShaderReadOnlyOptimal, vps), uint32_t(i)});
+    texBindings.emplace_back(
+      etna::Binding{
+        0, tex.genBinding({}, vk::ImageLayout::eShaderReadOnlyOptimal, vps), uint32_t(i)});
     registerManagedImage(tex, fmt::format("bindless_tex_{}[{}]", i, tex.getName()));
   }
   for (size_t i = 0; i < sceneMgr->getSamplers().size(); ++i)
@@ -790,14 +811,23 @@ void WorldRenderer::loadScene(std::filesystem::path path)
     builder.setSmp(i, smp.genBinding());
   }
   bindlessDset = etna::create_persistent_descriptor_set(builder.build());
+
+  materialDset = etna::create_persistent_descriptor_set(
+    etna::get_shader_program("mesh")
+      .dsetBuilder("materialData")
+      .setBuf("mats", sceneMgr->getMaterialParamsBuf().genBinding())
+      .build());
 }
 
 void WorldRenderer::loadShaders()
 {
+  // @TODO remove with bindless
   etna::create_program(
     "static_mesh",
     {RENDERER_SHADERS_ROOT "static_mesh.frag.spv", RENDERER_SHADERS_ROOT "static_mesh.vert.spv"});
-  etna::create_program("static_mesh_depth", {RENDERER_SHADERS_ROOT "static_mesh_depth.vert.spv"});
+
+  etna::create_program("mesh", RENDERER_SLANG_SHADERS_ROOT "mesh.slang-main_vs-main_fs.escb");
+  etna::create_program("mesh_depth", RENDERER_SLANG_SHADERS_ROOT "mesh.slang-depth_vs.escb");
   etna::create_program(
     "terrain_mesh",
     {RENDERER_SHADERS_ROOT "terrain_mesh.frag.spv",
@@ -1057,45 +1087,39 @@ void WorldRenderer::setupPipelines(vk::Format swapchain_format)
       };
 
   // @TODO: transparent pass
-  auto waterPipelineCreateInfo =
-    etna::GraphicsPipeline::CreateInfo{
-      .inputAssemblyConfig = {.topology = vk::PrimitiveTopology::ePatchList},
-      .tessellationConfig = {.patchControlPoints = 4},
-      .rasterizationConfig =
-        vk::PipelineRasterizationStateCreateInfo{
-          .polygonMode = vk::PolygonMode::eFill,
-          .cullMode = vk::CullModeFlagBits::eBack,
-          .frontFace = vk::FrontFace::eCounterClockwise,
-          .lineWidth = 1.f,
-        },
-      .blendingConfig =
-        {.attachments =
-           {
-             vk::PipelineColorBlendAttachmentState{
-               .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
-                 vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
-             },
-             vk::PipelineColorBlendAttachmentState{
-               .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
-                 vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
-             },
+  auto waterPipelineCreateInfo = etna::GraphicsPipeline::CreateInfo{
+    .inputAssemblyConfig = {.topology = vk::PrimitiveTopology::ePatchList},
+    .tessellationConfig = {.patchControlPoints = 4},
+    .rasterizationConfig =
+      vk::PipelineRasterizationStateCreateInfo{
+        .polygonMode = vk::PolygonMode::eFill,
+        .cullMode = vk::CullModeFlagBits::eBack,
+        .frontFace = vk::FrontFace::eCounterClockwise,
+        .lineWidth = 1.f,
+      },
+    .blendingConfig =
+      {.attachments =
+         {
+           vk::PipelineColorBlendAttachmentState{
+             .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
+               vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
            },
-         .logicOp = vk::LogicOp::eSet},
-      .fragmentShaderOutput =
-        {
-          .colorAttachmentFormats =
-            {vk::Format::eR32G32B32A32Sfloat, vk::Format::eR32G32B32A32Sfloat},
-          .depthAttachmentFormat = vk::Format::eD32Sfloat,
-        },
-    };
+           vk::PipelineColorBlendAttachmentState{
+             .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
+               vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
+           },
+         },
+       .logicOp = vk::LogicOp::eSet},
+    .fragmentShaderOutput =
+      {
+        .colorAttachmentFormats =
+          {vk::Format::eR32G32B32A32Sfloat, vk::Format::eR32G32B32A32Sfloat},
+        .depthAttachmentFormat = vk::Format::eD32Sfloat,
+      },
+  };
 
   staticMeshPipeline.emplace(
-    pipelineManager,
-    "static_mesh",
-    "static_mesh",
-    "static_mesh_depth",
-    "static_mesh_depth",
-    meshPipelineCreateInfo);
+    pipelineManager, "mesh", "mesh", "mesh_depth", "mesh_depth", meshPipelineCreateInfo);
   terrainMeshPipeline.emplace(
     pipelineManager,
     "terrain_mesh",
@@ -1501,13 +1525,15 @@ void WorldRenderer::renderScene(vk::CommandBuffer cmd_buf, SceneRenderPassInfo&&
       if (needToDrawScene)
       {
         return etna::create_descriptor_set(
-          staticMeshPipeline->getProg(srpi.pass).getDescriptorLayoutId(0),
           cmd_buf,
-          {etna::Binding{0, sceneMgr->getInstanceMatricesBuf().genBinding()},
-           etna::Binding{1, srpi.vctx->culledInstancesBuf.genBinding()},
-           etna::Binding{8, constants->get().genBinding()},
-           etna::Binding{9, srpi.vctx->viewParamsBuf.get().genBinding()},
-           etna::Binding{10, srpi.vctx->viewDataBuf.genBinding()}});
+          staticMeshPipeline->getProg(srpi.pass)
+            .dsetBuilder()
+            .setBuf("instanceMatrices", sceneMgr->getInstanceMatricesBuf().genBinding())
+            .setBuf("markedInstances", srpi.vctx->culledInstancesBuf.genBinding())
+            .setCbuf("constants", constants->get().genBinding())
+            .setCbuf("viewParams", srpi.vctx->viewParamsBuf.get().genBinding())
+            .setBuf("viewData", srpi.vctx->viewDataBuf.genBinding())
+            .build());
       }
       else
       {
@@ -1673,17 +1699,30 @@ void WorldRenderer::renderScene(vk::CommandBuffer cmd_buf, SceneRenderPassInfo&&
       ETNA_PROFILE_GPU(cmd_buf, sceneMeshes);
 
       const auto& pipe = staticMeshPipeline->get(srpi.pass, bool(srpi.vparams.needReverseZ));
-      std::vector vkSets{sceneDset->getVkSet()};
+
+      cmd_buf.bindDescriptorSets(
+        vk::PipelineBindPoint::eGraphics,
+        pipe.getVkPipelineLayout(),
+        0,
+        {sceneDset->getVkSet()},
+        {});
 
       if (passHasFragmentStage(srpi.pass))
       {
-        vkSets.push_back(materialParamsDsetFrag.getVkSet());
-        vkSets.push_back(bindlessTexturesDsetFrag.getVkSet());
-        vkSets.push_back(bindlessSamplersDsetFrag.getVkSet());
+        // @TODO: bind once
+        // cmd_buf.bindDescriptorSets(
+        //   vk::PipelineBindPoint::eGraphics,
+        //   pipe.getVkPipelineLayout(),
+        //   staticMeshPipeline->getProg(srpi.pass).dsetBinding("materialData"),
+        //   {materialDset.getVkSet()},
+        //   {});
+        // cmd_buf.bindDescriptorSets(
+        //   vk::PipelineBindPoint::eGraphics,
+        //   pipe.getVkPipelineLayout(),
+        //   etna::BINDLESS_SPACE,
+        //   {bindlessDset.getVkSet()},
+        //   {});
       }
-
-      cmd_buf.bindDescriptorSets(
-        vk::PipelineBindPoint::eGraphics, pipe.getVkPipelineLayout(), 0, vkSets, {});
 
       cmd_buf.bindPipeline(vk::PipelineBindPoint::eGraphics, pipe.getVkPipeline());
 
@@ -1803,8 +1842,9 @@ void WorldRenderer::renderWorld(
       etna::Image::ViewParams vps{};
       if (tex.getCreationFlags() & vk::ImageCreateFlagBits::eCubeCompatible)
         vps.type = vk::ImageViewType::eCube;
-      newBindings.emplace_back(etna::Binding{
-        0, tex.genBinding({}, vk::ImageLayout::eShaderReadOnlyOptimal, vps), uint32_t(tid)});
+      newBindings.emplace_back(
+        etna::Binding{
+          0, tex.genBinding({}, vk::ImageLayout::eShaderReadOnlyOptimal, vps), uint32_t(tid)});
       registerManagedImage(tex, fmt::format("bindless_tex_{}[{}]", size_t(tid), tex.getName()));
     }
 
@@ -4490,9 +4530,8 @@ static void generate_random_trash(std::span<glm::vec2> out_samples)
   def_rng generator(42);
   std::ranges::copy(
     std::views::iota(0) //
-      | std::views::transform([&](auto) {
-          return glm::vec2{randomFloats(generator), randomFloats(generator)};
-        }) //
+      | std::views::transform(
+          [&](auto) { return glm::vec2{randomFloats(generator), randomFloats(generator)}; }) //
       | std::views::take(out_samples.size()),
     out_samples.begin());
 }

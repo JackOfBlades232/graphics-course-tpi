@@ -25,7 +25,7 @@
 enum class MaterialType : uint
 {
   PBR = 1,
-  DIFFUSE = 2
+  DIFFUSE = 2,
 };
 
 enum class TexId : uint16_t
@@ -52,6 +52,43 @@ struct TexSmpIdPairUnpacked
 enum class MaterialId : uint
 {
   INVALID = uint(-1)
+};
+
+enum class MaterialColor : uint
+{
+};
+
+// @TODO add emission and occlusion
+// @TODO pack at least somehow
+struct Material
+{
+  MaterialType mat;
+
+  // Common
+  TexSmpIdPair normalTexSmp;
+
+  // PBR
+  MaterialColor baseColorFactor;
+  float metalnessFactor;
+  float roughnessFactor;
+  TexSmpIdPair baseColorTexSmp;
+  TexSmpIdPair metalnessRoughnessTexSmp;
+
+  // Diffuse @NOTE: can be aliased w/ PBR
+  MaterialColor diffuseColorFactor;
+  MaterialColor specularFactor;
+  float glossinessFactor;
+  TexSmpIdPair diffuseTexSmp;
+  TexSmpIdPair specularGlossinessTexSmp;
+
+  // Diffuse transmission
+  float diffuseTransmissionFactor;
+  MaterialColor diffuseTransmissionColorFactor;
+  TexSmpIdPair diffuseTransmissionTexSmp;
+  TexSmpIdPair diffuseTransmissionColorTexSmp;
+
+  TexSmpIdPair heightDisplacementTexSmp;
+  float displacementCoeff;
 };
 
 // Lights
@@ -238,7 +275,7 @@ struct IndirectCommand
 struct CullableInstance
 {
   uint instId;
-  uint materialId;
+  MaterialId materialId;
   uint commandId;
   uint flags;
 };
@@ -246,7 +283,7 @@ struct CullableInstance
 struct DrawableInstance
 {
   uint instId;
-  uint materialId;
+  MaterialId materialId;
   uint commandId;
   uint flags;
   float minViewZ;
