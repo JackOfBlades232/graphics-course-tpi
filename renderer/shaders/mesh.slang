@@ -33,7 +33,7 @@ uniform let viewData: StructuredBuffer<ViewData>;
 func depth_vs(
   posNorm: float4   : POSITION,
   tcAndTang: float4 : TEXCOORD,
-  iid: uint         : SV_InstanceID) -> DepthVsOutput
+  iid: uint         : SV_VulkanInstanceID) -> DepthVsOutput
 {
   let inst = markedInstances[iid];
   let modelMatrix = instanceMatrices[inst.instId];
@@ -45,7 +45,7 @@ func depth_vs(
 func main_vs(
   posNorm: float4   : POSITION,
   tcAndTang: float4 : TEXCOORD,
-  iid: uint         : SV_InstanceID) -> VsOutput
+  iid: uint         : SV_VulkanInstanceID) -> VsOutput
 {
   var vOut: VsOutput = {};
 
