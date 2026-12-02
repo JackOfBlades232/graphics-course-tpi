@@ -53,7 +53,7 @@ function(target_add_shaders tgt)
       COMMAND ${CMAKE_COMMAND} -E make_directory ${shader_binaries_dir}
       COMMAND ${glslang_validator}
         "$<$<BOOL:${incl_dirs}>:-I$<JOIN:${incl_dirs},;-I>>"
-        "$<$<CONFIG:Debug>:-g>"
+        "$<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:-g>"
         -V
         ${input_path}
         -o ${unoptimized_output_path}
