@@ -414,14 +414,13 @@ struct TerrainSourceData
   TerrainVegetationRule vegetationTypes[TERRAIN_MAX_VEGETATION_TYPES];
 };
 
-static const uint CLIPMAP_WORK_GROUP_SIZE = BASE_WORK_GROUP_SIZE * 2;
+static const uint CLIPMAP_WORK_GROUP_SIZE = 64;
 
 static const uint CLIPMAP_LEVEL_COUNT = 8;
 
-// @TODO: tweakable
 static const uint CLIPMAP_RESOLUTION = 2048;
 static const uint CLIPMAP_HALF_RESOLUTION = CLIPMAP_RESOLUTION / 2;
-static const uint CLIPMAP_EXTENT_STEP = 10.f;
+static const float CLIPMAP_EXTENT_STEP = 10.f;
 
 #define CLIPMAP_LEVEL_WSIZE(level_) (CLIPMAP_EXTENT_STEP * float(1u << (level_)) * 2.f)
 static const float CLIPMAP_L0_TEXELS_PER_WORLD_UNIT = float(CLIPMAP_RESOLUTION) / CLIPMAP_LEVEL_WSIZE(0);

@@ -15,7 +15,7 @@ uniform let constants: ConstantBuffer<Constants>;
 func tesshquad_vs(
   vid: uint   : SV_VertexID,
   iid: uint   : SV_VulkanInstanceID,
-  ibase: uint : SV_StartInstanceLocation);
+  ibase: uint : SV_StartInstanceLocation) -> VsOutput
 {
   var vOut: VsOutput = {};
 

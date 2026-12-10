@@ -57,4 +57,6 @@ target_add_shaders_slang(renderer
   SHADER shaders/gbuffer.slang postfx_vertex_main resolve
   SHADER shaders/mesh.slang main_vs main_fs
   SHADER shaders/mesh.slang depth_vs
+  SHADER shaders/terrain.slang tesshquad_vs tesshquad_hull terrain_domain terrain_fs
+  SHADER shaders/terrain.slang tesshquad_vs tesshquad_hull terrain_domain_depth
 )
