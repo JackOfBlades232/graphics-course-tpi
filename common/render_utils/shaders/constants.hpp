@@ -345,6 +345,110 @@ struct FogSourceData
   float constantTransmittance;
 };
 
+// Tesshquad common data
+//
+
+struct TesshquadPushData
+{
+  uint firstLevelChunks;
+  uint otherLevelsChunks;
+  uint chunksLevelDim;
+  uint chunkTessellationFactor;
+  uint levelCount;
+};
+
+// Terrain
+//
+
+static const uint TERRAIN_MAX_DETAILS = 4;
+static const uint TERRAIN_MAX_VEGETATION_TYPES = 4;
+
+static const uint TERRAIN_DETAIL_USE_MASK_FLAG = 1;
+static const uint TERRAIN_DETAIL_USE_RH_RANGE_FLAG = 1 << 1;
+
+struct TerrainDetailRule
+{
+  float2 uvScale;
+  float2 heightRange;
+  uint splattingCompId;
+  MaterialId matId;
+  uint vegetationId;
+  uint flags;
+};
+
+struct TerrainVegetationRule
+{
+  float height;
+  float radius;
+  float sparsenessRadius;
+  uint templateBufferOffset;
+  uint templateBufferSize;
+  MaterialId matId;
+  uint pad1_;
+  uint pad2_;
+};
+
+struct TerrainSourceData
+{
+  TexSmpIdPair heightmapTexSmp;
+  TexSmpIdPair splattingMaskTexSmp;
+
+  uint noiseSeed;
+
+  uint continentType;
+
+  float3 rangeMin;
+  uint detailCount;
+
+  float3 rangeMax;
+  uint vegetationTypeCount;
+
+  float2 continentCircleCenter;
+  float2 continentCircleInnerOuterRad;
+
+  float continentOceanBottom;
+
+  float pad1_, pad2_, pad3_;
+
+  TerrainDetailRule details[TERRAIN_MAX_DETAILS];
+  TerrainVegetationRule vegetationTypes[TERRAIN_MAX_VEGETATION_TYPES];
+};
+
+static const uint CLIPMAP_WORK_GROUP_SIZE = BASE_WORK_GROUP_SIZE * 2;
+
+static const uint CLIPMAP_LEVEL_COUNT = 8;
+
+// @TODO: tweakable
+static const uint CLIPMAP_RESOLUTION = 2048;
+static const uint CLIPMAP_HALF_RESOLUTION = CLIPMAP_RESOLUTION / 2;
+static const uint CLIPMAP_EXTENT_STEP = 10.f;
+
+#define CLIPMAP_LEVEL_WSIZE(level_) (CLIPMAP_EXTENT_STEP * float(1u << (level_)) * 2.f)
+static const float CLIPMAP_L0_TEXELS_PER_WORLD_UNIT = float(CLIPMAP_RESOLUTION) / CLIPMAP_LEVEL_WSIZE(0);
+
+static const uint TERRAIN_CHUNKS_LEVEL_DIM = 4;
+static const uint TERRAIN_FIRST_LEVEL_CHUNKS = TERRAIN_CHUNKS_LEVEL_DIM * TERRAIN_CHUNKS_LEVEL_DIM;
+static const uint TERRAIN_OTHER_LEVELS_CHUNKS = TERRAIN_FIRST_LEVEL_CHUNKS - (TERRAIN_FIRST_LEVEL_CHUNKS / 4);
+static const uint TERRAIN_TOTAL_CHUNK_COUNT = TERRAIN_FIRST_LEVEL_CHUNKS + (CLIPMAP_LEVEL_COUNT - 1) * TERRAIN_OTHER_LEVELS_CHUNKS;
+
+static const uint TERRAIN_CHUNK_TESSELLATION_FACTOR = 64;
+
+static const uint TERRAIN_CHUNK_HBOUNDS_WORK_GROUP_DIM = 8;
+
+static const float TERRAIN_DETAIL_LEVEL_FALLOFF = 0.1f;
+
+static const uint TERRAIN_NO_SPLATTING_COMP = uint(-1);
+
+static const float CLIMPAP_UPDATE_GRID_SIZE = CLIPMAP_LEVEL_WSIZE(CLIPMAP_LEVEL_COUNT - 1) / (TERRAIN_CHUNK_TESSELLATION_FACTOR * TERRAIN_CHUNKS_LEVEL_DIM);
+
+static const float VEGETATION_CHUNK_SIZE = 5.f;
+static const uint VEGETATION_GRID_EXTENT = 40;
+static const uint VEGETATION_CHUNK_CULL_GROUP_DIM = 8;
+
+static const uint VEGETATION_CHUNK_SORT_GROUP_DIM = 256;
+static const uint VEGETATION_CHUNK_SORT_ELEMS_PER_GROUP = 8;
+static const uint VEGETATION_CHUNK_SORT_MAX_COUNT = VEGETATION_CHUNK_SORT_GROUP_DIM * VEGETATION_CHUNK_SORT_ELEMS_PER_GROUP;
+
 // Water
 //
 
