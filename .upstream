@@ -85,7 +85,7 @@ v Migrate a serious feature
   v Migrate brdf calculation
   v Migrate gbuffer resolve
   v Migrate static scene
-  - Migrate tesshquad and terrain
+  v Migrate tesshquad and terrain
   - Migrate grass
   - Migrate water
   - Migrate render utils

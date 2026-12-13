@@ -44,12 +44,12 @@ func terrain_domain(
 
   let wOffsetFromClipmapCenter = pointXZ - constants.toroidalUpdatePlayerWorldPos;
 
-  let wPos = float3(
+  teOut.wPos = float3(
     pointXZ.x,
     clipmap.sampleGeom(wOffsetFromClipmapCenter, constants.toroidalUpdatePlayerWorldPos),
     pointXZ.y);
   teOut.tc = wOffsetFromClipmapCenter; // Special for clipmap sampling
-  teOut.pos = mul(adjust_viewproj_mat(viewParams, viewData[0]), float4(teOut.wPos, 1.f));
+  teOut.pos = mul(float4(teOut.wPos, 1.f), adjust_viewproj_mat(viewParams, viewData[0]));
 
   return teOut;
 }
@@ -71,7 +71,7 @@ func terrain_domain_depth(
     pointXZ.x,
     clipmap.sampleGeom(wOffsetFromClipmapCenter, constants.toroidalUpdatePlayerWorldPos),
     pointXZ.y);
-  return DepthTeOutput(mul(adjust_viewproj_mat(viewParams, viewData[0]), float4(wPos, 1.f)));
+  return DepthTeOutput(mul(float4(wPos, 1.f), adjust_viewproj_mat(viewParams, viewData[0])));
 }
 
 [shader("fragment")]
