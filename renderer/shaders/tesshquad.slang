@@ -11,6 +11,10 @@ uniform let bboxes: StructuredBuffer<BBox>;
 uniform let markedInstances: StructuredBuffer<DrawableInstance>;
 uniform let constants: ConstantBuffer<Constants>;
 
+// @TODO: make this generic somehow -- these are all just constants
+[[vk::push_constant]]
+uniform let pushData: ConstantBuffer<TesshquadPushData>;
+
 [shader("vertex")]
 func tesshquad_vs(
   vid: uint   : SV_VertexID,
@@ -113,9 +117,7 @@ struct PatchConstants
   var insideTess: float[2] : SV_InsideTessFactor;
 }
 
-func tesshquad_patchconstants(
-  patch: InputPatch<VsOutput, 4>,
-  uniform pushData: TesshquadPushData) -> PatchConstants
+func tesshquad_patchconstants(patch: InputPatch<VsOutput, 4>) -> PatchConstants
 {
   var pcOut: PatchConstants = {};
 

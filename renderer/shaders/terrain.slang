@@ -29,6 +29,7 @@ uniform let viewData: StructuredBuffer<ViewData>;
 
 [shader("domain")]
 [domain("quad")]
+[partitioning("fractional_even")]
 func terrain_domain(
   pc: PatchConstants,
   uv: float2 : SV_DomainLocation,
@@ -55,6 +56,7 @@ func terrain_domain(
 
 [shader("domain")]
 [domain("quad")]
+[partitioning("fractional_even")]
 func terrain_domain_depth(
   pc: PatchConstants,
   uv: float2 : SV_DomainLocation,
