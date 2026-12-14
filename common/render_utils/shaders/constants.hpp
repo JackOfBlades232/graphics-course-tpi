@@ -272,6 +272,13 @@ struct IndirectCommand
   uint firstInstance;
 };
 
+struct IndirectDispatchCommand
+{
+  uint wgX;
+  uint wgY;
+  uint wgZ;
+};
+
 struct CullableInstance
 {
   uint instId;
@@ -530,6 +537,30 @@ struct WaterSourceData
 
   uint pad0_, pad1_, pad2_;
 };
+
+// Vegetation
+//
+
+static const uint GRASS_ID_BITS = 3;
+static const uint GRASS_SF_BITS = (32 - GRASS_ID_BITS);
+static const uint GRASS_ID_MASK = (((1 << GRASS_ID_BITS) - 1) << GRASS_SF_BITS);
+static const uint GRASS_SF_MASK = ((1 << GRASS_SF_BITS) - 1);
+
+static const float GRASS_SANK_PORTION = 0.15f;
+
+struct GrassInstance
+{
+  float3 pos;
+  uint idAndSf;
+  float3 windOffset;
+  uint dirQuantized;
+  float3 prevWindOffset;
+  uint pad0_;
+};
+
+// @TODO: move
+#define grass_inst_get_id(inst_) ((inst_).idAndSf >> GRASS_SF_BITS)
+#define grass_inst_get_sf(inst_) (asfloat(((inst_).idAndSf & GRASS_SF_MASK) << (GRASS_ID_BITS - 1)))
 
 // All global params
 //

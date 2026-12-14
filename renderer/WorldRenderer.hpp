@@ -172,6 +172,7 @@ private:
   struct VegetationRenderingData
   {
     etna::Buffer culledChunkBuffer;
+    etna::Buffer culledChunkCountBuffer;
     etna::Buffer indirectDispatchBuffer;
     etna::Buffer grassInstancesBuffer;
   };
@@ -500,6 +501,8 @@ private:
     rcomponents.emplace_back(std::move(antialiaser));
   }
 
+  void bindClipmap(etna::DsetBindingBuilder &builder);
+
   void queueClipmapInvalidation()
   {
     if (terrain)
@@ -508,9 +511,9 @@ private:
 
   uint32_t vegChunkBufferSizeBytes() const
   {
-    return uint32_t(
-      2 * sizeof(int32_t) + VEGETATION_GRID_EXTENT * VEGETATION_GRID_EXTENT * sizeof(shader_vec2));
+    return uint32_t(VEGETATION_GRID_EXTENT * VEGETATION_GRID_EXTENT * sizeof(shader_vec2));
   }
+  uint32_t vegChunkCountBufferSizeBytes() const { return sizeof(uint32_t); }
   uint32_t vegInstBufferSizeBytes() const
   {
     return uint32_t(

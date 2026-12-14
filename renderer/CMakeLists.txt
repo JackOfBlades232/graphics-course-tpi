@@ -21,16 +21,8 @@ target_add_shaders(renderer
   shaders/static_mesh_depth.vert
   shaders/tesshquad_mesh.vert
   shaders/tesshquad_mesh.tesc
-  shaders/terrain_mesh.tese
-  shaders/terrain_mesh.frag
-  shaders/terrain_mesh_depth.tese
   shaders/water_mesh.tese
   shaders/water_mesh.frag
-  shaders/grass_generate_clear_chunks.comp
-  shaders/grass_generate_cull_chunks.comp
-  shaders/grass_generate_sort_chunks.comp
-  shaders/grass_generate_prepare_inst_command.comp
-  shaders/grass_generate_instances.comp
   shaders/grass_mesh.vert
   shaders/grass_mesh.frag
   shaders/grass_mesh_no_prepass.frag
@@ -59,4 +51,9 @@ target_add_shaders_slang(renderer
   SHADER shaders/mesh.slang depth_vs
   SHADER shaders/terrain.slang tesshquad_vs tesshquad_hull terrain_domain terrain_fs
   SHADER shaders/terrain.slang tesshquad_vs tesshquad_hull terrain_domain_depth
+  SHADER shaders/grass_gen.slang clear_chunks
+  SHADER shaders/grass_gen.slang cull_chunks
+  SHADER shaders/grass_gen.slang sort_chunks
+  SHADER shaders/grass_gen.slang prepare_inst_command
+  SHADER shaders/grass_gen.slang gen_instances
 )

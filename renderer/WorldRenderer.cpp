@@ -573,6 +573,11 @@ void WorldRenderer::loadScene(std::filesystem::path path)
       .bufferUsage = vk::BufferUsageFlagBits::eStorageBuffer,
       .memoryUsage = VMA_MEMORY_USAGE_GPU_ONLY,
       .name = "vegetation_chunk_buffer"});
+    vegetation->culledChunkCountBuffer = create_buffer(etna::Buffer::CreateInfo{
+      .size = vegChunkCountBufferSizeBytes(),
+      .bufferUsage = vk::BufferUsageFlagBits::eStorageBuffer,
+      .memoryUsage = VMA_MEMORY_USAGE_GPU_ONLY,
+      .name = "vegetation_chunk_count_buffer"});
     vegetation->indirectDispatchBuffer = create_buffer(etna::Buffer::CreateInfo{
       .size = terrain->sourceData.detailCount * sizeof(IndirectDispatchCommand),
       .bufferUsage =
@@ -817,6 +822,18 @@ void WorldRenderer::loadShaders()
     "terrain.slang-tesshquad_vs-tesshquad_hull-terrain_domain_depth.escb");
 
   etna::create_program(
+    "grass_gen_clear_chunks", RENDERER_SLANG_SHADERS_ROOT "grass_gen.slang-clear_chunks.escb");
+  etna::create_program(
+    "grass_gen_cull_chunks", RENDERER_SLANG_SHADERS_ROOT "grass_gen.slang-cull_chunks.escb");
+  etna::create_program(
+    "grass_gen_sort_chunks", RENDERER_SLANG_SHADERS_ROOT "grass_gen.slang-sort_chunks.escb");
+  etna::create_program(
+    "grass_gen_prepare_inst_command",
+    RENDERER_SLANG_SHADERS_ROOT "grass_gen.slang-prepare_inst_command.escb");
+  etna::create_program(
+    "grass_gen_instances", RENDERER_SLANG_SHADERS_ROOT "grass_gen.slang-gen_instances.escb");
+
+  etna::create_program(
     "water_mesh",
     {RENDERER_SHADERS_ROOT "water_mesh.frag.spv",
      RENDERER_SHADERS_ROOT "tesshquad_mesh.vert.spv",
@@ -846,17 +863,6 @@ void WorldRenderer::loadShaders()
     "grass_mesh_depth",
     {RENDERER_SHADERS_ROOT "grass_mesh_depth.frag.spv",
      RENDERER_SHADERS_ROOT "grass_mesh_depth.vert.spv"});
-  etna::create_program(
-    "grass_generate_clear_chunks", {RENDERER_SHADERS_ROOT "grass_generate_clear_chunks.comp.spv"});
-  etna::create_program(
-    "grass_generate_cull_chunks", {RENDERER_SHADERS_ROOT "grass_generate_cull_chunks.comp.spv"});
-  etna::create_program(
-    "grass_generate_sort_chunks", {RENDERER_SHADERS_ROOT "grass_generate_sort_chunks.comp.spv"});
-  etna::create_program(
-    "grass_generate_prepare_inst_command",
-    {RENDERER_SHADERS_ROOT "grass_generate_prepare_inst_command.comp.spv"});
-  etna::create_program(
-    "grass_generate_instances", {RENDERER_SHADERS_ROOT "grass_generate_instances.comp.spv"});
   etna::create_program(
     "water_time_indep_spectra_gen",
     {RENDERER_SHADERS_ROOT "water_time_indep_spectra_gen.comp.spv"});
@@ -1130,15 +1136,12 @@ void WorldRenderer::setupPipelines(vk::Format swapchain_format)
     pipelineManager.createComputePipeline("transfer_terrain_chunk_height_bounds", {});
   transferLightMatrixPipeline = pipelineManager.createComputePipeline("transfer_light_matrix", {});
   vegetationGenerateClearChunks =
-    pipelineManager.createComputePipeline("grass_generate_clear_chunks", {});
-  vegetationGenerateCullChunks =
-    pipelineManager.createComputePipeline("grass_generate_cull_chunks", {});
-  vegetationGenerateSortChunks =
-    pipelineManager.createComputePipeline("grass_generate_sort_chunks", {});
+    pipelineManager.createComputePipeline("grass_gen_clear_chunks", {});
+  vegetationGenerateCullChunks = pipelineManager.createComputePipeline("grass_gen_cull_chunks", {});
+  vegetationGenerateSortChunks = pipelineManager.createComputePipeline("grass_gen_sort_chunks", {});
   vegetationGeneratePrepareInstCommand =
-    pipelineManager.createComputePipeline("grass_generate_prepare_inst_command", {});
-  vegetationGenerateInstances =
-    pipelineManager.createComputePipeline("grass_generate_instances", {});
+    pipelineManager.createComputePipeline("grass_gen_prepare_inst_command", {});
+  vegetationGenerateInstances = pipelineManager.createComputePipeline("grass_gen_instances", {});
 
   waterInitalSpectraGenerate =
     pipelineManager.createComputePipeline("water_time_indep_spectra_gen", {});
@@ -1528,39 +1531,7 @@ void WorldRenderer::renderScene(vk::CommandBuffer cmd_buf, SceneRenderPassInfo&&
                          .setCbuf("constants", constants->get().genBinding())
                          .setCbuf("viewParams", srpi.vctx->viewParamsBuf.get().genBinding())
                          .setBuf("viewData", srpi.vctx->viewDataBuf.genBinding());
-        auto clipmap = builder.subtype("clipmap");
-        for (uint32_t i = 0; i < CLIPMAP_LEVEL_COUNT; ++i)
-        {
-          clipmap.setTex(
-            "geomClipmap",
-            terrain->geometryClipmap.genBinding(
-              terrain->clipmapSampler.get(),
-              vk::ImageLayout::eShaderReadOnlyOptimal,
-              {.baseLayer = uint32_t(i), .layerCount = 1}),
-            i);
-          clipmap.setTex(
-            "normalClipmap",
-            terrain->normalClipmap.genBinding(
-              terrain->clipmapSampler.get(),
-              vk::ImageLayout::eShaderReadOnlyOptimal,
-              {.baseLayer = uint32_t(i), .layerCount = 1}),
-            i);
-          clipmap.setTex(
-            "albedoClipmap",
-            terrain->albedoClipmap.genBinding(
-              terrain->clipmapSampler.get(),
-              vk::ImageLayout::eShaderReadOnlyOptimal,
-              {.baseLayer = uint32_t(i), .layerCount = 1}),
-            i);
-          clipmap.setTex(
-            "matdataClipmap",
-            terrain->matdataClipmap.genBinding(
-              terrain->clipmapSampler.get(),
-              vk::ImageLayout::eShaderReadOnlyOptimal,
-              {.baseLayer = uint32_t(i), .layerCount = 1}),
-            i);
-        }
-        clipmap.end();
+        bindClipmap(builder);
         return etna::create_descriptor_set(cmd_buf, builder.build());
       }
       else
@@ -2523,6 +2494,7 @@ void WorldRenderer::renderWorld(
 
     if (drawVegetation)
     {
+      // @TODO: split origin and count buffers, refactor to slang
       ETNA_PROFILE_GPU(cmd_buf, grassGen);
 
       mainViewContext->update(mainViewParams);
@@ -2530,19 +2502,27 @@ void WorldRenderer::renderWorld(
       emit_barriers(
         cmd_buf,
         {vk::BufferMemoryBarrier2{
-          .srcStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-          .srcAccessMask = vk::AccessFlagBits2::eShaderStorageRead,
-          .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-          .dstAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
-          .buffer = vegetation->culledChunkBuffer.get(),
-          .size = vegChunkBufferSizeBytes()}});
+           .srcStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+           .srcAccessMask = vk::AccessFlagBits2::eShaderStorageRead,
+           .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+           .dstAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
+           .buffer = vegetation->culledChunkBuffer.get(),
+           .size = vegChunkBufferSizeBytes()},
+         vk::BufferMemoryBarrier2{
+           .srcStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+           .srcAccessMask = vk::AccessFlagBits2::eShaderStorageRead,
+           .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+           .dstAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
+           .buffer = vegetation->culledChunkCountBuffer.get(),
+           .size = vegChunkCountBufferSizeBytes()}});
 
       {
-        auto programInfo = etna::get_shader_program("grass_generate_clear_chunks");
         auto set = etna::create_descriptor_set(
-          programInfo.getDescriptorLayoutId(0),
           cmd_buf,
-          {etna::Binding{0, vegetation->culledChunkBuffer.genBinding()}});
+          etna::get_shader_program("grass_gen_clear_chunks")
+            .dsetBuilder()
+            .setBuf("count", vegetation->culledChunkCountBuffer.genBinding())
+            .build());
         cmd_buf.bindDescriptorSets(
           vk::PipelineBindPoint::eCompute,
           vegetationGenerateClearChunks.getVkPipelineLayout(),
@@ -2557,24 +2537,32 @@ void WorldRenderer::renderWorld(
       emit_barriers(
         cmd_buf,
         {vk::BufferMemoryBarrier2{
-          .srcStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-          .srcAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
-          .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-          .dstAccessMask =
-            vk::AccessFlagBits2::eShaderStorageRead | vk::AccessFlagBits2::eShaderStorageWrite,
-          .buffer = vegetation->culledChunkBuffer.get(),
-          .size = vegChunkBufferSizeBytes()}});
+           .srcStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+           .srcAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
+           .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+           .dstAccessMask =
+             vk::AccessFlagBits2::eShaderStorageRead | vk::AccessFlagBits2::eShaderStorageWrite,
+           .buffer = vegetation->culledChunkBuffer.get(),
+           .size = vegChunkBufferSizeBytes()},
+         vk::BufferMemoryBarrier2{
+           .srcStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+           .srcAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
+           .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+           .dstAccessMask =
+             vk::AccessFlagBits2::eShaderStorageRead | vk::AccessFlagBits2::eShaderStorageWrite,
+           .buffer = vegetation->culledChunkCountBuffer.get(),
+           .size = vegChunkCountBufferSizeBytes()}});
 
       {
-        auto programInfo = etna::get_shader_program("grass_generate_cull_chunks");
         auto set = etna::create_descriptor_set(
-          programInfo.getDescriptorLayoutId(0),
           cmd_buf,
-          {
-            etna::Binding{8, constants->get().genBinding()},
-            etna::Binding{9, mainViewContext->viewParamsBuf.get().genBinding()},
-            etna::Binding{10, vegetation->culledChunkBuffer.genBinding()},
-          });
+          etna::get_shader_program("grass_gen_cull_chunks")
+            .dsetBuilder()
+            .setBuf("origins", vegetation->culledChunkBuffer.genBinding())
+            .setBuf("count", vegetation->culledChunkCountBuffer.genBinding())
+            .setCbuf("constants", constants->get().genBinding())
+            .setCbuf("viewParams", mainViewContext->viewParamsBuf.get().genBinding())
+            .build());
         cmd_buf.bindDescriptorSets(
           vk::PipelineBindPoint::eCompute,
           vegetationGenerateCullChunks.getVkPipelineLayout(),
@@ -2594,22 +2582,31 @@ void WorldRenderer::renderWorld(
         emit_barriers(
           cmd_buf,
           {vk::BufferMemoryBarrier2{
-            .srcStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-            .srcAccessMask =
-              vk::AccessFlagBits2::eShaderStorageRead | vk::AccessFlagBits2::eShaderStorageWrite,
-            .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-            .dstAccessMask =
-              vk::AccessFlagBits2::eShaderStorageRead | vk::AccessFlagBits2::eShaderStorageWrite,
-            .buffer = vegetation->culledChunkBuffer.get(),
-            .size = vegChunkBufferSizeBytes()}});
-        auto programInfo = etna::get_shader_program("grass_generate_sort_chunks");
+             .srcStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+             .srcAccessMask =
+               vk::AccessFlagBits2::eShaderStorageRead | vk::AccessFlagBits2::eShaderStorageWrite,
+             .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+             .dstAccessMask =
+               vk::AccessFlagBits2::eShaderStorageRead | vk::AccessFlagBits2::eShaderStorageWrite,
+             .buffer = vegetation->culledChunkBuffer.get(),
+             .size = vegChunkBufferSizeBytes()},
+           vk::BufferMemoryBarrier2{
+             .srcStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+             .srcAccessMask =
+               vk::AccessFlagBits2::eShaderStorageRead | vk::AccessFlagBits2::eShaderStorageWrite,
+             .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+             .dstAccessMask =
+               vk::AccessFlagBits2::eShaderStorageRead | vk::AccessFlagBits2::eShaderStorageWrite,
+             .buffer = vegetation->culledChunkCountBuffer.get(),
+             .size = vegChunkCountBufferSizeBytes()}});
         auto set = etna::create_descriptor_set(
-          programInfo.getDescriptorLayoutId(0),
           cmd_buf,
-          {
-            etna::Binding{0, vegetation->culledChunkBuffer.genBinding()},
-            etna::Binding{9, mainViewContext->viewParamsBuf.get().genBinding()},
-          });
+          etna::get_shader_program("grass_gen_sort_chunks")
+            .dsetBuilder()
+            .setBuf("origins", vegetation->culledChunkBuffer.genBinding())
+            .setBuf("count", vegetation->culledChunkCountBuffer.genBinding())
+            .setCbuf("viewParams", mainViewContext->viewParamsBuf.get().genBinding())
+            .build());
         cmd_buf.bindDescriptorSets(
           vk::PipelineBindPoint::eCompute,
           vegetationGenerateSortChunks.getVkPipelineLayout(),
@@ -2624,31 +2621,38 @@ void WorldRenderer::renderWorld(
       emit_barriers(
         cmd_buf,
         {vk::BufferMemoryBarrier2{
-          .srcStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-          .srcAccessMask =
-            vk::AccessFlagBits2::eShaderStorageRead | vk::AccessFlagBits2::eShaderStorageWrite,
-          .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-          .dstAccessMask = vk::AccessFlagBits2::eShaderStorageRead,
-          .buffer = vegetation->culledChunkBuffer.get(),
-          .size = vegChunkBufferSizeBytes()}});
-      emit_barriers(
-        cmd_buf,
-        {vk::BufferMemoryBarrier2{
-          .srcStageMask = vk::PipelineStageFlagBits2::eDrawIndirect,
-          .srcAccessMask = vk::AccessFlagBits2::eIndirectCommandRead,
-          .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
-          .dstAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
-          .buffer = vegetation->indirectDispatchBuffer.get(),
-          .size = terrain->sourceData.detailCount * sizeof(IndirectDispatchCommand)}});
+           .srcStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+           .srcAccessMask =
+             vk::AccessFlagBits2::eShaderStorageRead | vk::AccessFlagBits2::eShaderStorageWrite,
+           .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+           .dstAccessMask = vk::AccessFlagBits2::eShaderStorageRead,
+           .buffer = vegetation->culledChunkBuffer.get(),
+           .size = vegChunkBufferSizeBytes()},
+         vk::BufferMemoryBarrier2{
+           .srcStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+           .srcAccessMask =
+             vk::AccessFlagBits2::eShaderStorageRead | vk::AccessFlagBits2::eShaderStorageWrite,
+           .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+           .dstAccessMask = vk::AccessFlagBits2::eShaderStorageRead,
+           .buffer = vegetation->culledChunkCountBuffer.get(),
+           .size = vegChunkCountBufferSizeBytes()},
+         vk::BufferMemoryBarrier2{
+           .srcStageMask = vk::PipelineStageFlagBits2::eDrawIndirect,
+           .srcAccessMask = vk::AccessFlagBits2::eIndirectCommandRead,
+           .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+           .dstAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
+           .buffer = vegetation->indirectDispatchBuffer.get(),
+           .size = terrain->sourceData.detailCount * sizeof(IndirectDispatchCommand)}});
 
       {
-        auto programInfo = etna::get_shader_program("grass_generate_prepare_inst_command");
         auto set = etna::create_descriptor_set(
-          programInfo.getDescriptorLayoutId(0),
           cmd_buf,
-          {etna::Binding{0, vegetation->culledChunkBuffer.genBinding()},
-           etna::Binding{1, vegetation->indirectDispatchBuffer.genBinding()},
-           etna::Binding{7, terrain->source.genBinding()}});
+          etna::get_shader_program("grass_gen_prepare_inst_command")
+            .dsetBuilder()
+            .setBuf("chunkCount", vegetation->culledChunkCountBuffer.genBinding())
+            .setBuf("commands", vegetation->indirectDispatchBuffer.genBinding())
+            .setCbuf("terrain", terrain->source.genBinding())
+            .build());
         cmd_buf.bindDescriptorSets(
           vk::PipelineBindPoint::eCompute,
           vegetationGeneratePrepareInstCommand.getVkPipelineLayout(),
@@ -2703,30 +2707,20 @@ void WorldRenderer::renderWorld(
           .size = vegInstBufferSizeBytes()}});
 
       {
-        auto programInfo = etna::get_shader_program("grass_generate_instances");
-        std::vector<etna::Binding> binds{};
-        binds.reserve(
-          terrain->geometryLevelsSamplerBindings.size() +
-          terrain->normalLevelsSamplerBindings.size() +
-          terrain->albedoLevelsSamplerBindings.size() +
-          terrain->matdataLevelsSamplerBindings.size() + 7);
-        for (const auto& b : terrain->geometryLevelsSamplerBindings)
-          binds.push_back(b);
-        for (const auto& b : terrain->normalLevelsSamplerBindings)
-          binds.push_back(b);
-        for (const auto& b : terrain->albedoLevelsSamplerBindings)
-          binds.push_back(b);
-        for (const auto& b : terrain->matdataLevelsSamplerBindings)
-          binds.push_back(b);
-        binds.emplace_back(7, terrain->source.genBinding());
-        binds.emplace_back(8, constants->get().genBinding());
-        binds.emplace_back(9, mainViewContext->viewParamsBuf.get().genBinding());
-        binds.emplace_back(10, vegetation->culledChunkBuffer.genBinding());
-        binds.emplace_back(11, sceneMgr->getVegetationTemplateBuf().genBinding());
-        binds.emplace_back(12, sceneMgr->getVegetationIndirectDrawBuf().genBinding());
-        binds.emplace_back(13, vegetation->grassInstancesBuffer.genBinding());
+        auto builder =
+          etna::get_shader_program("grass_gen_instances")
+            .dsetBuilder()
+            .setBuf("chunkOrigins", vegetation->culledChunkBuffer.genBinding())
+            .setBuf("chunkCount", vegetation->culledChunkCountBuffer.genBinding())
+            .setBuf("templatePositions", sceneMgr->getVegetationTemplateBuf().genBinding())
+            .setBuf("command", sceneMgr->getVegetationIndirectDrawBuf().genBinding())
+            .setBuf("culledInstances", vegetation->grassInstancesBuffer.genBinding())
+            .setCbuf("terrain", terrain->source.genBinding())
+            .setCbuf("constants", constants->get().genBinding())
+            .setCbuf("viewParams", mainViewContext->viewParamsBuf.get().genBinding());
+        bindClipmap(builder);
         auto set =
-          etna::create_descriptor_set(programInfo.getDescriptorLayoutId(0), cmd_buf, binds);
+          etna::create_descriptor_set(cmd_buf, builder.build());
         etna::flush_barriers(cmd_buf);
         cmd_buf.bindDescriptorSets(
           vk::PipelineBindPoint::eCompute,
@@ -3518,6 +3512,43 @@ void WorldRenderer::renderWorld(
         debugDrawers[*currentDebugDrawer].draw(cmd_buf, target_image, target_image_view);
     }
   }
+}
+
+void WorldRenderer::bindClipmap(etna::DsetBindingBuilder& builder)
+{
+  auto clipmap = builder.subtype("clipmap");
+  for (uint32_t i = 0; i < CLIPMAP_LEVEL_COUNT; ++i)
+  {
+    clipmap.setTex(
+      "geomClipmap",
+      terrain->geometryClipmap.genBinding(
+        terrain->clipmapSampler.get(),
+        vk::ImageLayout::eShaderReadOnlyOptimal,
+        {.baseLayer = uint32_t(i), .layerCount = 1}),
+      i);
+    clipmap.setTex(
+      "normalClipmap",
+      terrain->normalClipmap.genBinding(
+        terrain->clipmapSampler.get(),
+        vk::ImageLayout::eShaderReadOnlyOptimal,
+        {.baseLayer = uint32_t(i), .layerCount = 1}),
+      i);
+    clipmap.setTex(
+      "albedoClipmap",
+      terrain->albedoClipmap.genBinding(
+        terrain->clipmapSampler.get(),
+        vk::ImageLayout::eShaderReadOnlyOptimal,
+        {.baseLayer = uint32_t(i), .layerCount = 1}),
+      i);
+    clipmap.setTex(
+      "matdataClipmap",
+      terrain->matdataClipmap.genBinding(
+        terrain->clipmapSampler.get(),
+        vk::ImageLayout::eShaderReadOnlyOptimal,
+        {.baseLayer = uint32_t(i), .layerCount = 1}),
+      i);
+  }
+  clipmap.end();
 }
 
 static constexpr auto build_light_names_from_struct()

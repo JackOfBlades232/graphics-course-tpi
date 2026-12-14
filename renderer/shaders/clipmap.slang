@@ -104,7 +104,7 @@ struct Clipmap
   let geomClipmap: Sampler2D<float>[CLIPMAP_LEVEL_COUNT];
   let normalClipmap: Sampler2D<float3>[CLIPMAP_LEVEL_COUNT];
   let albedoClipmap: Sampler2D<float4>[CLIPMAP_LEVEL_COUNT];
-  let matdataClipmap: Sampler2D<float3>[CLIPMAP_LEVEL_COUNT];
+  let matdataClipmap: Sampler2D<float4>[CLIPMAP_LEVEL_COUNT];
 
   func sampleGeom(tc: float2, center: float2) -> float
   {
@@ -115,9 +115,14 @@ struct Clipmap
   {
     var gbuf: Gbuf = {};
     gbuf.albedo = sample_clipmap(albedoClipmap, tc, tc_ddx, tc_ddy, center);
-    gbuf.matdata = sample_clipmap(matdataClipmap, tc, tc_ddx, tc_ddy, center);
+    gbuf.matdata = sample_clipmap(matdataClipmap, tc, tc_ddx, tc_ddy, center).xyz;
     gbuf.normal = normalize(sample_clipmap(normalClipmap, tc, tc_ddx, tc_ddy, center));
     gbuf.transmission = float4(1.f, 1.f, 1.f, 0.f);
     return gbuf;
+  }
+
+  func loadDetailMask(tc: float2, center: float2) -> uint
+  {
+    return asuint(load_clipmap_exact(matdataClipmap, tc, center).w);
   }
 }

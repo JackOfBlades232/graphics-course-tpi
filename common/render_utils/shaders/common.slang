@@ -107,6 +107,24 @@ extension<T> RWStructuredBuffer<T> : IBuffer
   }
 }
 
+func fdmod(x: float, y: float) -> float
+{
+  return x - y * floor(x / y);
+}
+
+func basic_noise(p: float2) -> float
+{
+  var pp: float2 = frac(p * float2(234.34f, 435.345f));
+  pp += dot(pp, pp + 34.23);
+  return frac(pp.x * pp.y);
+}
+
+func basic_noise_int(p: float2, l: int, h: int) -> int
+{
+  let smpl = basic_noise(p);
+  return int(round(float(l) - 0.499f + smpl * (float(h - l) + 0.9998f)));
+}
+
 func ldr_luminance(col: float3) -> float
 {
   return dot(col, float3(0.2127f, 0.7152f, 0.0722f));
