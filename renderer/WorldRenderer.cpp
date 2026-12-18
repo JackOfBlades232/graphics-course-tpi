@@ -820,6 +820,11 @@ void WorldRenderer::loadShaders()
     "terrain_depth",
     RENDERER_SLANG_SHADERS_ROOT
     "terrain.slang-tesshquad_vs-tesshquad_hull-terrain_domain_depth.escb");
+  etna::create_program("grass", RENDERER_SLANG_SHADERS_ROOT "grass.slang-main_vs-main_fs.escb");
+  etna::create_program(
+    "grass_no_prepass", RENDERER_SLANG_SHADERS_ROOT "grass.slang-main_vs-no_prepass_fs.escb");
+  etna::create_program(
+    "grass_depth", RENDERER_SLANG_SHADERS_ROOT "grass.slang-depth_vs-depth_fs.escb");
 
   etna::create_program(
     "grass_gen_clear_chunks", RENDERER_SLANG_SHADERS_ROOT "grass_gen.slang-clear_chunks.escb");
@@ -852,17 +857,6 @@ void WorldRenderer::loadShaders()
   etna::create_program(
     "transfer_light_matrix",
     RENDERER_SLANG_SHADERS_ROOT "lighting.slang-transfer_light_matrix.escb");
-  etna::create_program(
-    "grass_mesh",
-    {RENDERER_SHADERS_ROOT "grass_mesh.frag.spv", RENDERER_SHADERS_ROOT "grass_mesh.vert.spv"});
-  etna::create_program(
-    "grass_mesh_no_prepass",
-    {RENDERER_SHADERS_ROOT "grass_mesh_no_prepass.frag.spv",
-     RENDERER_SHADERS_ROOT "grass_mesh.vert.spv"});
-  etna::create_program(
-    "grass_mesh_depth",
-    {RENDERER_SHADERS_ROOT "grass_mesh_depth.frag.spv",
-     RENDERER_SHADERS_ROOT "grass_mesh_depth.vert.spv"});
   etna::create_program(
     "water_time_indep_spectra_gen",
     {RENDERER_SHADERS_ROOT "water_time_indep_spectra_gen.comp.spv"});
@@ -1113,10 +1107,10 @@ void WorldRenderer::setupPipelines(vk::Format swapchain_format)
     terrainPipelineCreateInfo);
   vegetationMeshPipeline.emplace(
     pipelineManager,
-    "grass_mesh",
-    "grass_mesh_no_prepass",
-    "grass_mesh_depth",
-    "grass_mesh_depth",
+    "grass",
+    "grass_no_prepass",
+    "grass_depth",
+    "grass_depth",
     vegetationPipelineCreateInfo);
 
   waterMeshPipeline.emplace(
@@ -1543,13 +1537,15 @@ void WorldRenderer::renderScene(vk::CommandBuffer cmd_buf, SceneRenderPassInfo&&
       if (needToDrawVegetation)
       {
         return etna::create_descriptor_set(
-          vegetationMeshPipeline->getProg(srpi.pass).getDescriptorLayoutId(0),
           cmd_buf,
-          {etna::Binding{0, vegetation->grassInstancesBuffer.genBinding()},
-           etna::Binding{7, terrain->source.genBinding()},
-           etna::Binding{8, constants->get().genBinding()},
-           etna::Binding{9, srpi.vctx->viewParamsBuf.get().genBinding()},
-           etna::Binding{10, srpi.vctx->viewDataBuf.genBinding()}});
+          vegetationMeshPipeline->getProg(srpi.pass)
+            .dsetBuilder()
+            .setCbuf("constants", constants->get().genBinding())
+            .setCbuf("viewParams", srpi.vctx->viewParamsBuf.get().genBinding())
+            .setBuf("viewData", srpi.vctx->viewDataBuf.genBinding())
+            .setBuf("culledInstances", vegetation->grassInstancesBuffer.genBinding())
+            .setCbuf("terrain", terrain->source.genBinding())
+            .build());
       }
       else
       {
@@ -1788,15 +1784,28 @@ void WorldRenderer::renderScene(vk::CommandBuffer cmd_buf, SceneRenderPassInfo&&
       ETNA_PROFILE_GPU(cmd_buf, sceneVegetation);
 
       const auto& pipe = vegetationMeshPipeline->get(srpi.pass, bool(srpi.vparams.needReverseZ));
-      std::vector vkSets{vegetationDset->getVkSet()};
-
-      // We always have to sample opacity, even in depth pass
-      vkSets.push_back(materialParamsDsetFrag.getVkSet());
-      vkSets.push_back(bindlessTexturesDsetFrag.getVkSet());
-      vkSets.push_back(bindlessSamplersDsetFrag.getVkSet());
 
       cmd_buf.bindDescriptorSets(
-        vk::PipelineBindPoint::eGraphics, pipe.getVkPipelineLayout(), 0, vkSets, {});
+        vk::PipelineBindPoint::eGraphics,
+        pipe.getVkPipelineLayout(),
+        0,
+        {vegetationDset->getVkSet()},
+        {});
+
+      // @TODO: bind once
+      cmd_buf.bindDescriptorSets(
+        vk::PipelineBindPoint::eGraphics,
+        pipe.getVkPipelineLayout(),
+        vegetationMeshPipeline->getProg(srpi.pass).dsetBinding("materialData"),
+        {materialDset.getVkSet()},
+        {});
+      cmd_buf.bindDescriptorSets(
+        vk::PipelineBindPoint::eGraphics,
+        pipe.getVkPipelineLayout(),
+        etna::BINDLESS_SPACE,
+        {bindlessDset.getVkSet()},
+        {});
+
       cmd_buf.bindPipeline(vk::PipelineBindPoint::eGraphics, pipe.getVkPipeline());
 
       cmd_buf.drawIndirect(
@@ -2719,8 +2728,7 @@ void WorldRenderer::renderWorld(
             .setCbuf("constants", constants->get().genBinding())
             .setCbuf("viewParams", mainViewContext->viewParamsBuf.get().genBinding());
         bindClipmap(builder);
-        auto set =
-          etna::create_descriptor_set(cmd_buf, builder.build());
+        auto set = etna::create_descriptor_set(cmd_buf, builder.build());
         etna::flush_barriers(cmd_buf);
         cmd_buf.bindDescriptorSets(
           vk::PipelineBindPoint::eCompute,

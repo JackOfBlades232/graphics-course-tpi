@@ -77,6 +77,7 @@ func main_fs(
 
   output.gbuf = materialData.get(vOut.matid).getGbuf(tc, vOut.norm, vOut.tangent);
 
+  // @TODO: factor out
   let prevNdc = mul(float4(vOut.wPos, 1.f), adjust_prev_viewproj_mat(viewParams, viewData[0]));
   let prevNdcXy = prevNdc.xy / prevNdc.w;
   output.motion = calc_motion_vector(

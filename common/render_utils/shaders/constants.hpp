@@ -558,10 +558,6 @@ struct GrassInstance
   uint pad0_;
 };
 
-// @TODO: move
-#define grass_inst_get_id(inst_) ((inst_).idAndSf >> GRASS_SF_BITS)
-#define grass_inst_get_sf(inst_) (asfloat(((inst_).idAndSf & GRASS_SF_MASK) << (GRASS_ID_BITS - 1)))
-
 // All global params
 //
 

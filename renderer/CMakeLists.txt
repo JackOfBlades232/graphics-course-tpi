@@ -23,11 +23,6 @@ target_add_shaders(renderer
   shaders/tesshquad_mesh.tesc
   shaders/water_mesh.tese
   shaders/water_mesh.frag
-  shaders/grass_mesh.vert
-  shaders/grass_mesh.frag
-  shaders/grass_mesh_no_prepass.frag
-  shaders/grass_mesh_depth.vert
-  shaders/grass_mesh_depth.frag
   shaders/water_time_indep_spectra_gen.comp
   shaders/water_time_indep_spectra_conjugate.comp
   shaders/water_time_spectra_gen.comp
@@ -56,4 +51,7 @@ target_add_shaders_slang(renderer
   SHADER shaders/grass_gen.slang sort_chunks
   SHADER shaders/grass_gen.slang prepare_inst_command
   SHADER shaders/grass_gen.slang gen_instances
+  SHADER shaders/grass.slang main_vs main_fs
+  SHADER shaders/grass.slang main_vs no_prepass_fs
+  SHADER shaders/grass.slang depth_vs depth_fs
 )
