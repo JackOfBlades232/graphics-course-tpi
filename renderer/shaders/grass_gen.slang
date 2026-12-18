@@ -25,7 +25,7 @@ func cull_chunks(
   if (threadId.x >= VEGETATION_GRID_EXTENT || threadId.y >= VEGETATION_GRID_EXTENT)
     return;
 
-  let chunkId = int2(threadId.xy) - VEGETATION_GRID_EXTENT / 2;
+  let chunkId = int2(threadId.xy) - int(VEGETATION_GRID_EXTENT) / 2;
   let chunkPos = constants.toroidalUpdatePlayerWorldPos + float2(chunkId) * VEGETATION_CHUNK_SIZE;
 
   let instMat = translation4x4(float3(chunkPos.x, 0.f, chunkPos.y));
@@ -71,18 +71,25 @@ func sort_chunks(
   viewParams: ConstantBuffer<ViewParams>)
 {
   let tid = localId.x;
+  let chunkCount = count[0];
   var closestPot: uint = VEGETATION_CHUNK_SORT_MAX_COUNT;
-  while (closestPot / 2 >= count[0])
-    closestPot >>= 1;
 
+  if (chunkCount == 0)
+    return;
+  if (closestPot < chunkCount)
+    return;
+
+  while (closestPot / 2 >= chunkCount)
+    closestPot >>= 1;
+  
   for (var i: uint = 0; i < VEGETATION_CHUNK_SORT_ELEMS_PER_GROUP; ++i)
   {
     let idx = tid + i * VEGETATION_CHUNK_SORT_GROUP_DIM;
-    sharedCache[idx] = idx < count[0] ? origins[idx] : float2(1.f / 0.f);
+    sharedCache[idx] = idx < chunkCount ? origins[idx] : float2(1.f / 0.f);
   }
 
   GroupMemoryBarrierWithGroupSync();
-
+  
   for (var k: uint = 2; k <= closestPot; k <<= 1)
   {
     for (var j: uint = k >> 1; j >= 1; j >>= 1)
@@ -100,11 +107,11 @@ func sort_chunks(
       GroupMemoryBarrierWithGroupSync();
     }
   }
-
+  
   for (var i: uint = 0; i < VEGETATION_CHUNK_SORT_ELEMS_PER_GROUP; ++i)
   {
     let idx = tid + i * VEGETATION_CHUNK_SORT_GROUP_DIM;
-    if (idx < count[0])
+    if (idx < chunkCount)
       origins[idx] = sharedCache[idx];
   }
 }
