@@ -13,9 +13,6 @@ target_link_libraries(renderer
 
 target_add_shaders(renderer
   shaders/clipmap_gen.comp
-  shaders/reset_terrain_chunk_height_bounds.comp
-  shaders/generate_terrain_chunk_height_bounds.comp
-  shaders/transfer_terrain_chunk_height_bounds.comp
   shaders/static_mesh.vert
   shaders/static_mesh.frag
   shaders/static_mesh_depth.vert
@@ -44,6 +41,10 @@ target_add_shaders_slang(renderer
   SHADER shaders/gbuffer.slang postfx_vertex_main resolve
   SHADER shaders/mesh.slang main_vs main_fs
   SHADER shaders/mesh.slang depth_vs
+  SHADER shaders/clipmap_gen.slang clipmap_gen
+  SHADER shaders/clipmap_gen.slang reset_chunk_height_bounds
+  SHADER shaders/clipmap_gen.slang generate_chunk_height_bounds
+  SHADER shaders/clipmap_gen.slang transfer_chunk_height_bounds
   SHADER shaders/terrain.slang tesshquad_vs tesshquad_hull terrain_domain terrain_fs
   SHADER shaders/terrain.slang tesshquad_vs tesshquad_hull terrain_domain_depth
   SHADER shaders/grass_gen.slang clear_chunks

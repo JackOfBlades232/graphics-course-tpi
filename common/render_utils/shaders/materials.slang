@@ -9,6 +9,13 @@ struct Gbuf
   var transmission: float4;
 }
 
+struct OpaqueGbuf
+{
+  var albedo:       float3;
+  var matdata:      float3;
+  var normal:       float3;
+}
+
 interface IMaterial
 {
   func getAlbedo(uv: float2) -> float4;
@@ -164,6 +171,22 @@ extension Material : IMaterial
   {
     let albedo = getAlbedo(uv);
     return Gbuf(albedo, getMatdata(uv), getNormal(uv, n, t), getTransmission(uv, albedo));
+  }
+
+  func getGbufLod(uv: float2, n: float3, t: float4, lod: float) -> Gbuf
+  {
+    let albedo = getAlbedoLod(uv, lod);
+    return Gbuf(albedo, getMatdataLod(uv, lod), getNormalLod(uv, n, t, lod), getTransmissionLod(uv, albedo, lod));
+  }
+
+  func getOpaqueGbuf(uv: float2, n: float3, t: float4) -> OpaqueGbuf
+  {
+    return OpaqueGbuf(getAlbedo(uv).xyz, getMatdata(uv), getNormal(uv, n, t));
+  }
+
+  func getOpaqueGbufLod(uv: float2, n: float3, t: float4, lod: float) -> OpaqueGbuf
+  {
+    return OpaqueGbuf(getAlbedoLod(uv, lod).xyz, getMatdataLod(uv, lod), getNormalLod(uv, n, t, lod));
   }
 }
 

@@ -425,7 +425,7 @@ int main(int argc, char** argv)
     combinedBuffer.data.resize(4 * sizeof(Vertex) + 4 * sizeof(Index));
     memset(combinedBuffer.data.data(), 0, 4 * sizeof(Vertex) + 4 * sizeof(Index));
 
-    uint32_t *i = (uint32_t *)((uint8_t *)combinedBuffer.data.data() + 4 * sizeof(Vertex));
+    uint32_t* i = (uint32_t*)((uint8_t*)combinedBuffer.data.data() + 4 * sizeof(Vertex));
     *i++ = 0;
     *i++ = 1;
     *i++ = 2;

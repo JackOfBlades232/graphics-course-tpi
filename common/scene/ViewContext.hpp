@@ -61,7 +61,10 @@ private:
   const SceneManager& sceneMgr;
 
 private:
-  uint32_t indirectDrawBufByteSize() const { return uint32_t(sceneMgr.getIndirectCommands().size_bytes()); }
+  uint32_t indirectDrawBufByteSize() const
+  {
+    return uint32_t(sceneMgr.getIndirectCommands().size_bytes());
+  }
   uint32_t markedInstBufSizeBytes() const
   {
     return uint32_t(sceneMgr.getInstances().size() * sizeof(DrawableInstance));

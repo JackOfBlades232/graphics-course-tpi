@@ -738,7 +738,7 @@ void WorldRenderer::loadScene(std::filesystem::path path)
   }
 
   auto fragProgInfo = etna::get_shader_program("static_mesh"); // @TODO: remove hack
-  auto compProgInfo = etna::get_shader_program("clipmap_gen");
+  auto compProgInfo = etna::get_shader_program("clipmap_gen_old");
 
   materialParamsDsetFrag = etna::create_persistent_descriptor_set(
     fragProgInfo.getDescriptorLayoutId(1),
@@ -809,6 +809,7 @@ void WorldRenderer::loadShaders()
   etna::create_program(
     "static_mesh",
     {RENDERER_SHADERS_ROOT "static_mesh.frag.spv", RENDERER_SHADERS_ROOT "static_mesh.vert.spv"});
+  etna::create_program("clipmap_gen_old", {RENDERER_SHADERS_ROOT "clipmap_gen.comp.spv"});
 
   etna::create_program("mesh", RENDERER_SLANG_SHADERS_ROOT "mesh.slang-main_vs-main_fs.escb");
   etna::create_program("mesh_depth", RENDERER_SLANG_SHADERS_ROOT "mesh.slang-depth_vs.escb");
@@ -839,21 +840,23 @@ void WorldRenderer::loadShaders()
     "grass_gen_instances", RENDERER_SLANG_SHADERS_ROOT "grass_gen.slang-gen_instances.escb");
 
   etna::create_program(
+    "clipmap_gen", RENDERER_SLANG_SHADERS_ROOT "clipmap_gen.slang-clipmap_gen.escb");
+  etna::create_program(
+    "reset_chunk_height_bounds",
+    RENDERER_SLANG_SHADERS_ROOT "clipmap_gen.slang-reset_chunk_height_bounds.escb");
+  etna::create_program(
+    "generate_chunk_height_bounds",
+    RENDERER_SLANG_SHADERS_ROOT "clipmap_gen.slang-generate_chunk_height_bounds.escb");
+  etna::create_program(
+    "transfer_chunk_height_bounds",
+    RENDERER_SLANG_SHADERS_ROOT "clipmap_gen.slang-transfer_chunk_height_bounds.escb");
+
+  etna::create_program(
     "water_mesh",
     {RENDERER_SHADERS_ROOT "water_mesh.frag.spv",
      RENDERER_SHADERS_ROOT "tesshquad_mesh.vert.spv",
      RENDERER_SHADERS_ROOT "tesshquad_mesh.tesc.spv",
      RENDERER_SHADERS_ROOT "water_mesh.tese.spv"});
-  etna::create_program("clipmap_gen", {RENDERER_SHADERS_ROOT "clipmap_gen.comp.spv"});
-  etna::create_program(
-    "reset_terrain_chunk_height_bounds",
-    {RENDERER_SHADERS_ROOT "reset_terrain_chunk_height_bounds.comp.spv"});
-  etna::create_program(
-    "generate_terrain_chunk_height_bounds",
-    {RENDERER_SHADERS_ROOT "generate_terrain_chunk_height_bounds.comp.spv"});
-  etna::create_program(
-    "transfer_terrain_chunk_height_bounds",
-    {RENDERER_SHADERS_ROOT "transfer_terrain_chunk_height_bounds.comp.spv"});
   etna::create_program(
     "transfer_light_matrix",
     RENDERER_SLANG_SHADERS_ROOT "lighting.slang-transfer_light_matrix.escb");
@@ -1123,11 +1126,11 @@ void WorldRenderer::setupPipelines(vk::Format swapchain_format)
 
   generateClipmapPipeline = pipelineManager.createComputePipeline("clipmap_gen", {});
   resetTerrainChunkHeightBoundsPipeline =
-    pipelineManager.createComputePipeline("reset_terrain_chunk_height_bounds", {});
+    pipelineManager.createComputePipeline("reset_chunk_height_bounds", {});
   generateTerrainChunkHeightBoundsPipeline =
-    pipelineManager.createComputePipeline("generate_terrain_chunk_height_bounds", {});
+    pipelineManager.createComputePipeline("generate_chunk_height_bounds", {});
   transferTerrainChunkHeightBoundsPipeline =
-    pipelineManager.createComputePipeline("transfer_terrain_chunk_height_bounds", {});
+    pipelineManager.createComputePipeline("transfer_chunk_height_bounds", {});
   transferLightMatrixPipeline = pipelineManager.createComputePipeline("transfer_light_matrix", {});
   vegetationGenerateClearChunks =
     pipelineManager.createComputePipeline("grass_gen_clear_chunks", {});
@@ -1912,33 +1915,31 @@ void WorldRenderer::renderWorld(
 
       {
         auto programInfo = etna::get_shader_program("clipmap_gen");
-        std::vector<etna::Binding> bindings{};
-        bindings.reserve(
-          terrain->geometryLevelsBindings.size() + terrain->normalLevelsBindings.size() +
-          terrain->albedoLevelsBindings.size() + terrain->matdataLevelsBindings.size() + 2);
-        for (const auto& b : terrain->geometryLevelsBindings)
-          bindings.push_back(b);
-        for (const auto& b : terrain->normalLevelsBindings)
-          bindings.push_back(b);
-        for (const auto& b : terrain->albedoLevelsBindings)
-          bindings.push_back(b);
-        for (const auto& b : terrain->matdataLevelsBindings)
-          bindings.push_back(b);
-        bindings.emplace_back(7, terrain->source.genBinding());
-        bindings.emplace_back(8, constants->get().genBinding());
+        auto builder = programInfo.dsetBuilder()
+                         .setCbuf("terrain", terrain->source.genBinding())
+                         .setCbuf("constants", constants->get().genBinding());
+        bindRwClipmap(builder);
 
-        auto set =
-          etna::create_descriptor_set(programInfo.getDescriptorLayoutId(0), cmd_buf, bindings);
+        auto set = etna::create_descriptor_set(cmd_buf, builder.build());
         etna::flush_barriers(cmd_buf);
 
         cmd_buf.bindDescriptorSets(
           vk::PipelineBindPoint::eCompute,
           generateClipmapPipeline.getVkPipelineLayout(),
           0,
-          {set.getVkSet(),
-           materialParamsDsetComp.getVkSet(),
-           bindlessTexturesDsetComp.getVkSet(),
-           bindlessSamplersDsetComp.getVkSet()},
+          {set.getVkSet()},
+          {});
+        cmd_buf.bindDescriptorSets(
+          vk::PipelineBindPoint::eCompute,
+          generateClipmapPipeline.getVkPipelineLayout(),
+          programInfo.dsetBinding("materialData"),
+          {materialDset.getVkSet()},
+          {});
+        cmd_buf.bindDescriptorSets(
+          vk::PipelineBindPoint::eCompute,
+          generateClipmapPipeline.getVkPipelineLayout(),
+          etna::BINDLESS_SPACE,
+          {bindlessDset.getVkSet()},
           {});
 
         cmd_buf.bindPipeline(
@@ -1974,11 +1975,12 @@ void WorldRenderer::renderWorld(
           .size = sizeof(ChunkHeightBoundsData)}});
 
       {
-        auto programInfo = etna::get_shader_program("reset_terrain_chunk_height_bounds");
         auto set = etna::create_descriptor_set(
-          programInfo.getDescriptorLayoutId(0),
           cmd_buf,
-          {etna::Binding{0, terrain->chunkHeightBoundsBuf.genBinding()}});
+          etna::get_shader_program("reset_chunk_height_bounds")
+            .dsetBuilder()
+            .setBuf("bounds", terrain->chunkHeightBoundsBuf.genBinding())
+            .build());
 
         cmd_buf.bindDescriptorSets(
           vk::PipelineBindPoint::eCompute,
@@ -2005,16 +2007,13 @@ void WorldRenderer::renderWorld(
           .size = sizeof(ChunkHeightBoundsData)}});
 
       {
-        auto programInfo = etna::get_shader_program("generate_terrain_chunk_height_bounds");
-        std::vector<etna::Binding> bindings{};
-        bindings.reserve(terrain->geometryLevelsBindings.size() + 2);
-        for (const auto& b : terrain->geometryLevelsBindings)
-          bindings.push_back(b);
-        bindings.emplace_back(1, terrain->chunkHeightBoundsBuf.genBinding());
-        bindings.emplace_back(8, constants->get().genBinding());
+        auto builder = etna::get_shader_program("generate_chunk_height_bounds")
+                         .dsetBuilder()
+                         .setBuf("bounds", terrain->chunkHeightBoundsBuf.genBinding())
+                         .setCbuf("constants", constants->get().genBinding());
+        bindGeomRoClipmap(builder);
 
-        auto set =
-          etna::create_descriptor_set(programInfo.getDescriptorLayoutId(0), cmd_buf, bindings);
+        auto set = etna::create_descriptor_set(cmd_buf, builder.build());
         etna::flush_barriers(cmd_buf);
 
         cmd_buf.bindDescriptorSets(
@@ -2063,13 +2062,14 @@ void WorldRenderer::renderWorld(
            .size = sceneMgr->getBboxes().size_bytes()}});
 
       {
-        auto programInfo = etna::get_shader_program("transfer_terrain_chunk_height_bounds");
         auto set = etna::create_descriptor_set(
-          programInfo.getDescriptorLayoutId(0),
           cmd_buf,
-          {etna::Binding{0, sceneMgr->getBboxesBuf().genBinding()},
-           etna::Binding{1, terrain->chunkHeightBoundsBuf.genBinding()},
-           etna::Binding{8, constants->get().genBinding()}});
+          etna::get_shader_program("transfer_terrain_chunk_height_bounds")
+            .dsetBuilder()
+            .setBuf("bboxes", sceneMgr->getBboxesBuf().genBinding())
+            .setBuf("bounds", terrain->chunkHeightBoundsBuf.genBinding())
+            .setCbuf("constants", constants->get().genBinding())
+            .build());
 
         cmd_buf.bindDescriptorSets(
           vk::PipelineBindPoint::eCompute,
@@ -3557,6 +3557,47 @@ void WorldRenderer::bindClipmap(etna::DsetBindingBuilder& builder)
       i);
   }
   clipmap.end();
+}
+
+void WorldRenderer::bindRwClipmap(etna::DsetBindingBuilder& builder)
+{
+  auto clipmap = builder.subtype("clipmap");
+  for (uint32_t i = 0; i < CLIPMAP_LEVEL_COUNT; ++i)
+  {
+    clipmap.setTex(
+      "geomClipmap",
+      terrain->geometryClipmap.genBinding(
+        {}, vk::ImageLayout::eGeneral, {.baseLayer = uint32_t(i), .layerCount = 1}),
+      i);
+    clipmap.setTex(
+      "normalClipmap",
+      terrain->normalClipmap.genBinding(
+        {}, vk::ImageLayout::eGeneral, {.baseLayer = uint32_t(i), .layerCount = 1}),
+      i);
+    clipmap.setTex(
+      "albedoClipmap",
+      terrain->albedoClipmap.genBinding(
+        {}, vk::ImageLayout::eGeneral, {.baseLayer = uint32_t(i), .layerCount = 1}),
+      i);
+    clipmap.setTex(
+      "matdataClipmap",
+      terrain->matdataClipmap.genBinding(
+        {}, vk::ImageLayout::eGeneral, {.baseLayer = uint32_t(i), .layerCount = 1}),
+      i);
+  }
+  clipmap.end();
+}
+
+void WorldRenderer::bindGeomRoClipmap(etna::DsetBindingBuilder& builder)
+{
+  for (uint32_t i = 0; i < CLIPMAP_LEVEL_COUNT; ++i)
+  {
+    builder.setTex(
+      "geomClipmap",
+      terrain->geometryClipmap.genBinding(
+        {}, vk::ImageLayout::eShaderReadOnlyOptimal, {.baseLayer = uint32_t(i), .layerCount = 1}),
+      i);
+  }
 }
 
 static constexpr auto build_light_names_from_struct()

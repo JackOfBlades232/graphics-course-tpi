@@ -16,10 +16,7 @@ App::App(const char* scene_name, std::span<const char* const> argv)
 
   glm::uvec2 initialRes = {1280, 720};
   mainWindow = windowing.createWindow(
-    OsWindow::CreateInfo{
-      .resolution = initialRes,
-      .resizeable = true,
-      .name = std::string{NAME}});
+    OsWindow::CreateInfo{.resolution = initialRes, .resizeable = true, .name = std::string{NAME}});
 
   render.reset(new Renderer{initialRes, cfg});
 
@@ -103,11 +100,10 @@ void App::drawFrame()
 {
   ZoneScoped;
 
-  render->update(
-    FramePacket{
-      .mainCam = mainCam,
-      .currentTime = static_cast<float>(windowing.getTime()),
-    });
+  render->update(FramePacket{
+    .mainCam = mainCam,
+    .currentTime = static_cast<float>(windowing.getTime()),
+  });
   render->drawFrame();
 }
 
@@ -164,10 +160,9 @@ bool App::parseArgs(std::span<const char* const> argv)
     if (arg == "-multiplexScene")
     {
       auto err = [] {
-        spdlog::error(
-          "Wrong -multiplexScene usage, correct: -multiplexScene "
-          "[X](uint > 0) [Y](uint > 0) [Z](uint > 0) "
-          "[X offset](float > 0) [Y offset](float > 0) [Z offset](float > 0)");
+        spdlog::error("Wrong -multiplexScene usage, correct: -multiplexScene "
+                      "[X](uint > 0) [Y](uint > 0) [Z](uint > 0) "
+                      "[X offset](float > 0) [Y offset](float > 0) [Z offset](float > 0)");
       };
       cfg.testMultiplexScene = true;
       ++it;

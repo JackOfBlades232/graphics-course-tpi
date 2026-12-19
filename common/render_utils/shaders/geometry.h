@@ -152,8 +152,10 @@ vec2 get_corrected_depth_bounds(in ViewParams params, in ViewData data, bool pre
     else
     {
       nf = get_corrected_depth_bounds_impl(
-        params.prevViewFrustum.nearZ, params.prevViewFrustum.farZ,
-        data.prevMinViewZOrderedUint, data.prevMaxViewZOrderedUint);
+        params.prevViewFrustum.nearZ,
+        params.prevViewFrustum.farZ,
+        data.prevMinViewZOrderedUint,
+        data.prevMaxViewZOrderedUint);
     }
   }
   else
@@ -163,8 +165,10 @@ vec2 get_corrected_depth_bounds(in ViewParams params, in ViewData data, bool pre
     else
     {
       nf = get_corrected_depth_bounds_impl(
-        params.viewFrustum.nearZ, params.viewFrustum.farZ,
-        data.minViewZOrderedUint, data.maxViewZOrderedUint);
+        params.viewFrustum.nearZ,
+        params.viewFrustum.farZ,
+        data.minViewZOrderedUint,
+        data.maxViewZOrderedUint);
     }
   }
   return nf;
@@ -229,7 +233,7 @@ float linearize_prev_z(float z, in ViewParams params, in ViewData data)
 // @TODO: optimize
 vec3 depth_and_tc_to_pos_with_mat(float depth, vec2 tc, mat4 ivpm)
 {
-  const vec4 cameraToScreen = vec4(2.f * tc - 1.f, depth, 1.f); 
+  const vec4 cameraToScreen = vec4(2.f * tc - 1.f, depth, 1.f);
   const vec4 posHom = ivpm * cameraToScreen;
   return posHom.xyz / posHom.w;
 }

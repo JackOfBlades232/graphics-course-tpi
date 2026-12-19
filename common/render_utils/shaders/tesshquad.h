@@ -15,4 +15,3 @@ struct TesshquadParams
 };
 
 #endif // TESSHQUAD_H_INCLUDED
-

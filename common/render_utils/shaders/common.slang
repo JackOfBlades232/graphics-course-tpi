@@ -125,6 +125,43 @@ func basic_noise_int(p: float2, l: int, h: int) -> int
   return int(round(float(l) - 0.499f + smpl * (float(h - l) + 0.9998f)));
 }
 
+// Thx to Ian McEwan
+func mod289(x: float3) -> float3 { return x - floor(x * (1.f / 289.f)) * 289.f; }
+func mod289(x: float2) -> float2 { return x - floor(x * (1.f / 289.f)) * 289.f; }
+func permute(float3 x) -> float3 { return mod289((x * 34.f + 1.f) * x); }
+
+func simplex_noise(float2 v) -> float
+{
+  let C = float4(0.211324865405187f, 0.366025403784439f, -0.577350269189626f, 0.024390243902439f);
+
+  var i: float = floor(v + dot(v, C.yy));
+  let x0 = v - i + dot(i, C.xx);
+
+  let i1 = (x0.x > x0.y) ? float2(1.f, 0.f) : float2(0.f, 1.f);
+  let x1 = x0.xy + C.xx - i1;
+  let x2 = x0.xy + C.zz;
+
+  i = mod289(i);
+  let p = permute(permute(i.y + float3(0.f, i1.y, 1.f)) + i.x + float3(0.f, i1.x, 1.f));
+
+  var m: float3 = max(0.5f - float3(dot(x0, x0), dot(x1, x1), dot(x2, x2)), 0.f);
+
+  m = m * m;
+  m = m * m;
+
+  let x = 2.f * frac(p * C.www) - 1.f;
+  let h = abs(x) - 0.5f;
+  let ox = floor(x + 0.5f);
+  let a0 = x - ox;
+
+  m *= 1.79284291400159f - 0.85373472095314f * (a0 * a0 + h * h);
+
+  var g: = float3(0.f);
+  g.x  = a0.x * x0.x + h.x * x0.y;
+  g.yz = a0.yz * float2(x1.x,x2.x) + h.yz * float2(x1.y,x2.y);
+  return 130.f * dot(m, g);
+}
+
 func ldr_luminance(col: float3) -> float
 {
   return dot(col, float3(0.2127f, 0.7152f, 0.0722f));

@@ -28,4 +28,3 @@ private:
   std::unique_ptr<PostfxRenderer> aa{};
   glm::uvec2 targetResolution;
 };
-

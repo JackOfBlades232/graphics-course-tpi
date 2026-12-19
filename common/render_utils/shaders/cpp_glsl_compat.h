@@ -114,7 +114,7 @@ float ordered_uint_to_float(shader_uint i)
 #endif
 
 #define round_from_zero(x_) (shader_round((x_) + shader_sign(x_) * 0.5f))
-#define round_to_zero(x_) (shader_round((x_) - shader_sign(x_) * 0.5f))
+#define round_to_zero(x_) (shader_round((x_)-shader_sign(x_) * 0.5f))
 
 #define shader_feq(x_, y_) (shader_abs((x_) - (y_)) < SHADER_EPSILON)
 #define shader_veq(x_, y_) (shader_length((x_) - (y_)) < SHADER_EPSILON)

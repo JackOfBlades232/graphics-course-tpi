@@ -19,4 +19,3 @@ public:
     const etna::Sampler& sampler,
     const etna::Buffer& constants) = 0;
 };
-

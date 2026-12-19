@@ -7,7 +7,7 @@
 #define FAIL(fmt_, ...)                                                                            \
   do                                                                                               \
   {                                                                                                \
-    spdlog::error("[JB_noise]: " fmt_ __VA_OPT__(, ) __VA_ARGS__);                                \
+    spdlog::error("[JB_noise]: " fmt_ __VA_OPT__(, ) __VA_ARGS__);                                 \
     exit(1);                                                                                       \
   } while (0)
 #define VERIFY(e_, fmt_, ...)                                                                      \

@@ -22,4 +22,3 @@ struct WeatherSourceData
 };
 
 #endif // WIND_H_INCLUDED
-

@@ -501,7 +501,9 @@ private:
     rcomponents.emplace_back(std::move(antialiaser));
   }
 
-  void bindClipmap(etna::DsetBindingBuilder &builder);
+  void bindClipmap(etna::DsetBindingBuilder& builder);
+  void bindRwClipmap(etna::DsetBindingBuilder& builder);
+  void bindGeomRoClipmap(etna::DsetBindingBuilder& builder);
 
   void queueClipmapInvalidation()
   {

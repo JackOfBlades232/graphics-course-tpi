@@ -10,9 +10,8 @@
 // @TODO: rework from inshader params
 struct FogSourceData
 {
-  shader_vec3 color; 
+  shader_vec3 color;
   float constantTransmittance;
 };
 
 #endif // FOG_H_INCLUDED
-
