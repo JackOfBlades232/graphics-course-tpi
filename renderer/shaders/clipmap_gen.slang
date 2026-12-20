@@ -84,7 +84,7 @@ func uv_to_wc(uv: float2) -> float2
 func sample_rel_height_uv(uv: float2, world_uv: float2) -> float
 {
   var relHeight: float = 0.f;
-  if (terrain.heightmapTexSmp != NO_TEXTURE_ID)
+  if (terrain.heightmapTexSmp != TexSmpIdPair.INVALID)
     relHeight = sample_bindless_tex_bicubic_lod(terrain.heightmapTexSmp, uv, 0.f).x;
 
   relHeight *= 1.f - 2.f * constants.terrainNoiseRelHeightAmp;
@@ -132,7 +132,7 @@ func generate_normal(world_coord: float2) -> float3
 
   let terrainExtent = terrain.rangeMax - terrain.rangeMin;
   let uv = (world_coord - terrain.rangeMin.xz) / terrainExtent.xz;
-  let jitter = wjitter / terrainExtent.xz;
+  let jitter = float2(wjitter) / terrainExtent.xz;
 
   let xl2 = world_coord - float2(wjitter, 0.f);
   let xg2 = world_coord + float2(wjitter, 0.f);
@@ -166,10 +166,10 @@ struct SampledDetail
 [numthreads(64, 1, 1)]
 func clipmap_gen(
   threadId: uint3 : SV_DispatchThreadID,
-  clipmap: Clipmap,
+  uniform clipmap: Clipmap,
   terrain: ConstantBuffer<TerrainSourceData>,
   constants: ConstantBuffer<Constants>,
-  materialData: ParameterBlock<Materials>,
+  materialData: ParameterBlock<MaterialData>,
   uniform level: uint)
 {
   let pix = threadId.x;
@@ -177,7 +177,7 @@ func clipmap_gen(
   let worldOffset = constants.toroidalOffset;
   let worldPos = constants.toroidalUpdatePlayerWorldPos;
 
-  let dims = calculate_toroidal_dims(worldOffset, params.level);
+  var dims: int2 = calculate_toroidal_dims(worldOffset, level);
 
   var minx: uint = 0;
   var miny: uint = 0;
@@ -215,7 +215,7 @@ func clipmap_gen(
 
   let flatUv = float2(flatImgCoord) / float(CLIPMAP_RESOLUTION);
 
-  let clipmapWorldExtent = float(1 << params.level) * CLIPMAP_EXTENT_STEP;
+  let clipmapWorldExtent = float(1 << level) * CLIPMAP_EXTENT_STEP;
   let clipmapWorldSize = clipmapWorldExtent * 2.f;
 
   let worldCoord = worldPos + (flatUv - 0.5f) * clipmapWorldSize;
@@ -265,11 +265,11 @@ func clipmap_gen(
 
     var splatW: float = 1.f; 
     var rangeW: float = 1.f; 
-    if (terrain.details[i].flags & TERRAIN_DETAIL_USE_MASK_FLAG)
+    if ((terrain.details[i].flags & TERRAIN_DETAIL_USE_MASK_FLAG) != 0)
     {
       splatW = get_v4_component(splatmask, terrain.details[i].splattingCompId);
     }
-    if (terrain.details[i].flags & TERRAIN_DETAIL_USE_RH_RANGE_FLAG)
+    if ((terrain.details[i].flags & TERRAIN_DETAIL_USE_RH_RANGE_FLAG) != 0)
     {
       let hForRange = rh + 0.05f * (basic_noise(float(i) * (worldCoord + uv)) - 0.5f);
       let ld = max(terrain.details[i].heightRange.x - hForRange, 0.f);
@@ -286,21 +286,22 @@ func clipmap_gen(
 
     if (w > EPSILON)
     {
-      let ddxy = float2(CLIPMAP_LEVEL_WSIZE(params.level)) / scale;
+      let ddxy = float2(CLIPMAP_LEVEL_WSIZE(level)) / scale;
       let lod = log2(max(ddxy.x, ddxy.y));
 
-      let gbuf = materialData.get(terrain.details[i].matId).getOpaqueGbufLod(uv, baseN, tang, lod);
+      let gbuf = materialData.get(terrain.details[i].matId).getOpaqueGbufLod(uv, lod, baseN, tang);
 
       var h: float = 0.f;
       let matId = terrain.details[i].matId;
       if (matId != MaterialId.INVALID)
       {
-        let dispTexId = materialParams[matId].heightDisplacementTexSmp;
-        let dispCoeff = materialParams[matId].displacementCoeff;
+        let mat = materialData.get(matId);
+        let dispTexId = mat.heightDisplacementTexSmp;
+        let dispCoeff = mat.displacementCoeff;
 
         if (dispTexId != TexSmpIdPair.INVALID && abs(dispCoeff) > EPSILON)
         {
-          h = sample_bindless_tex_lod(dispTexId, uv, float(params.level)).x * dispCoeff;
+          h = sample_bindless_tex_lod(dispTexId, uv, float(level)).x * dispCoeff;
         }
       }
 
@@ -322,7 +323,7 @@ func clipmap_gen(
   if (!constants.drawTerrainSplattedDetail)
   {
     color = float3(0.2, 0.8, 0.5);
-    matData = float3(float(MATERIAL_DIFFUSE), 0.f, 0.f);
+    matData = float3(float(MaterialType.DIFFUSE), 0.f, 0.f);
     n = baseN;
   }
   else
@@ -357,10 +358,10 @@ func clipmap_gen(
 
   h = to_abs_height(rh);
 
-  clipmap.geomClipmap[params.level][destImageCoord] = h;
-  clipmap.normalClipmap[params.level][destImageCoord] = n;
-  clipmap.albedoClipmap[params.level][destImageCoord] = float4(color, 1.f);
-  clipmap.matdataClipmap[params.level][destImageCoord] = float4(matData, asfloat(detailMask));
+  clipmap.geomClipmap[level][destImageCoord] = h;
+  clipmap.normalClipmap[level][destImageCoord] = n;
+  clipmap.albedoClipmap[level][destImageCoord] = float4(color, 1.f);
+  clipmap.matdataClipmap[level][destImageCoord] = float4(matData, asfloat(detailMask));
 }
 
 func reset_bounds(out HeightBounds entry)
@@ -378,14 +379,14 @@ func reset_chunk_height_bounds(
   let id = threadId.x;
   if (id < TERRAIN_FIRST_LEVEL_CHUNKS)
   {
-    reset_bounds(bounds.firstLevel[id]);
+    reset_bounds(bounds[0].firstLevel[id]);
   }
   else if (id < TERRAIN_TOTAL_CHUNK_COUNT)
   {
     let iid = id - TERRAIN_FIRST_LEVEL_CHUNKS;
     let lid = iid / TERRAIN_OTHER_LEVELS_CHUNKS;
     let cid = iid - TERRAIN_OTHER_LEVELS_CHUNKS * lid;
-    reset_bounds(bounds.otherLevels[lid][cid]);
+    reset_bounds(bounds[0].otherLevels[lid][cid]);
   }
 }
 
@@ -393,7 +394,7 @@ func reset_chunk_height_bounds(
 [numthreads(8, 8, 1)]
 func generate_chunk_height_bounds(
   threadId: uint3 : SV_DispatchThreadID,
-  geomClipmap: Texture2D<float>[CLIPMAP_LEVEL_COUNT];
+  geomClipmap: Texture2D<float>[CLIPMAP_LEVEL_COUNT],
   bounds: RWStructuredBuffer<ChunkHeightBoundsData>,
   constants: ConstantBuffer<Constants>,
   uniform level: uint)
@@ -404,7 +405,7 @@ func generate_chunk_height_bounds(
 
   let worldPos = constants.toroidalUpdatePlayerWorldPos;
 
-  let clipmapWorldExtent = float(1 << params.level) * CLIPMAP_EXTENT_STEP;
+  let clipmapWorldExtent = float(1 << level) * CLIPMAP_EXTENT_STEP;
   let clipmapWorldSize = clipmapWorldExtent * 2.f;
 
   let flatUv = float2(pixCoord) / float(CLIPMAP_RESOLUTION);
@@ -412,18 +413,18 @@ func generate_chunk_height_bounds(
 
   let adjustedUv = frac(flatUv - toroidalUvScrolloff);
 
-  let h = geom[params.level][int2(pixCoord)];
+  let h = geomClipmap[level][int2(pixCoord)];
   let hOrdUint = float_to_ordered_uint(h);
 
   // @SPEED may be here shader memory trick should be done first. However,
   // for that we'd need to lign up work groups to chunks.
   let chunkCoord = int2(floor(adjustedUv * float(TERRAIN_CHUNKS_LEVEL_DIM)));
   var prev: uint;
-  if (params.level == 0)
+  if (level == 0)
   {
     let chunkLinearCoord = chunkCoord.y * TERRAIN_CHUNKS_LEVEL_DIM + chunkCoord.x;
-    InterlockedMin(bounds.firstLevel[chunkLinearCoord].minZOrdUint, hOrdUint, prev);
-    InterlockedMax(bounds.firstLevel[chunkLinearCoord].maxZOrdUint, hOrdUint, prev);
+    InterlockedMin(bounds[0].firstLevel[chunkLinearCoord].minZOrdUint, hOrdUint, prev);
+    InterlockedMax(bounds[0].firstLevel[chunkLinearCoord].maxZOrdUint, hOrdUint, prev);
   } // @NOTE: this only works for one-wide trim
   else if (
     chunkCoord.x == 0 || chunkCoord.x == TERRAIN_CHUNKS_LEVEL_DIM - 1 ||
@@ -433,12 +434,12 @@ func generate_chunk_height_bounds(
       chunkCoord.y == 0 ? chunkCoord.x :
       chunkCoord.y == TERRAIN_CHUNKS_LEVEL_DIM - 1 ? chunkCoord.x + TERRAIN_CHUNKS_LEVEL_DIM + 2 * (TERRAIN_CHUNKS_LEVEL_DIM - 2) :
       TERRAIN_CHUNKS_LEVEL_DIM + 2 * (chunkCoord.y - 1) + (chunkCoord.x == 0 ? 1 : 0);
-    InterlockedMin(bounds.otherLevels[params.level - 1][chunkLinearCoord].minZOrdUint, hOrdUint, prev);
-    InterlockedMax(bounds.otherLevels[params.level - 1][chunkLinearCoord].maxZOrdUint, hOrdUint, prev);
+    InterlockedMin(bounds[0].otherLevels[level - 1][chunkLinearCoord].minZOrdUint, hOrdUint, prev);
+    InterlockedMax(bounds[0].otherLevels[level - 1][chunkLinearCoord].maxZOrdUint, hOrdUint, prev);
   }
 }
 
-func transfer_bounds(entry: HeightBounds, inout BBox box)
+func transfer_bounds(hb: HeightBounds, inout BBox box)
 {
   box.min.y = ordered_uint_to_float(hb.minZOrdUint);
   box.max.y = ordered_uint_to_float(hb.maxZOrdUint);
@@ -450,19 +451,19 @@ func transfer_chunk_height_bounds(
   threadId: uint3 : SV_DispatchThreadID,
   bboxes: RWStructuredBuffer<BBox>,
   bounds: StructuredBuffer<ChunkHeightBoundsData>,
-  constants: ConstantBuffer<Constants>);
+  constants: ConstantBuffer<Constants>)
 {
   let id = threadId.x;
   let bid = id + constants.terrainFirstInstance;
   if (id < TERRAIN_FIRST_LEVEL_CHUNKS)
   {
-    transfer_entry(bounds.firstLevel[id], bboxes[bid]);
+    transfer_bounds(bounds[0].firstLevel[id], bboxes[bid]);
   }
   else if (id < TERRAIN_TOTAL_CHUNK_COUNT)
   {
     let iid = id - TERRAIN_FIRST_LEVEL_CHUNKS;
     let lid = iid / TERRAIN_OTHER_LEVELS_CHUNKS;
     let cid = iid - TERRAIN_OTHER_LEVELS_CHUNKS * lid;
-    transfer_entry(bounds.otherLevels[lid][cid], bboxes[bid]);
+    transfer_bounds(bounds[0].otherLevels[lid][cid], bboxes[bid]);
   }
 }

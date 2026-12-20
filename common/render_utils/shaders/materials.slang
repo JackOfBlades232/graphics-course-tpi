@@ -173,10 +173,10 @@ extension Material : IMaterial
     return Gbuf(albedo, getMatdata(uv), getNormal(uv, n, t), getTransmission(uv, albedo));
   }
 
-  func getGbufLod(uv: float2, n: float3, t: float4, lod: float) -> Gbuf
+  func getGbufLod(uv: float2, lod: float, n: float3, t: float4) -> Gbuf
   {
     let albedo = getAlbedoLod(uv, lod);
-    return Gbuf(albedo, getMatdataLod(uv, lod), getNormalLod(uv, n, t, lod), getTransmissionLod(uv, albedo, lod));
+    return Gbuf(albedo, getMatdataLod(uv, lod), getNormalLod(uv, lod, n, t), getTransmissionLod(uv, lod, albedo));
   }
 
   func getOpaqueGbuf(uv: float2, n: float3, t: float4) -> OpaqueGbuf
@@ -184,9 +184,9 @@ extension Material : IMaterial
     return OpaqueGbuf(getAlbedo(uv).xyz, getMatdata(uv), getNormal(uv, n, t));
   }
 
-  func getOpaqueGbufLod(uv: float2, n: float3, t: float4, lod: float) -> OpaqueGbuf
+  func getOpaqueGbufLod(uv: float2, lod: float, n: float3, t: float4) -> OpaqueGbuf
   {
-    return OpaqueGbuf(getAlbedoLod(uv, lod).xyz, getMatdataLod(uv, lod), getNormalLod(uv, n, t, lod));
+    return OpaqueGbuf(getAlbedoLod(uv, lod).xyz, getMatdataLod(uv, lod), getNormalLod(uv, lod, n, t));
   }
 }
 

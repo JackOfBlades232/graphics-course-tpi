@@ -134,7 +134,7 @@ func simplex_noise(float2 v) -> float
 {
   let C = float4(0.211324865405187f, 0.366025403784439f, -0.577350269189626f, 0.024390243902439f);
 
-  var i: float = floor(v + dot(v, C.yy));
+  var i: float2 = floor(v + dot(v, C.yy));
   let x0 = v - i + dot(i, C.xx);
 
   let i1 = (x0.x > x0.y) ? float2(1.f, 0.f) : float2(0.f, 1.f);
@@ -156,7 +156,7 @@ func simplex_noise(float2 v) -> float
 
   m *= 1.79284291400159f - 0.85373472095314f * (a0 * a0 + h * h);
 
-  var g: = float3(0.f);
+  var g = float3(0.f);
   g.x  = a0.x * x0.x + h.x * x0.y;
   g.yz = a0.yz * float2(x1.x,x2.x) + h.yz * float2(x1.y,x2.y);
   return 130.f * dot(m, g);
