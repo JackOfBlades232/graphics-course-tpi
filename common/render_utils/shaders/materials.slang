@@ -36,9 +36,9 @@ func sample_mat_tex<T: ITexelElement, let EXP_LOD: bool = false>(tsmp: TexSmpIdP
   if (tsmp == TexSmpIdPair.INVALID)
     return T(T.Element(1.f));
   if (EXP_LOD)
-    return BindlessSampler2D<T>(tsmp).SampleLevel(uv, lod);
+    return BindlessSampler2D<T>(tsmp).sampleLevel(uv, lod);
   else
-    return BindlessSampler2D<T>(tsmp).Sample(uv);
+    return BindlessSampler2D<T>(tsmp).sample(uv);
 }
 
 func get_mat_albedo<let EXP_LOD: bool = false>(mat: Material, uv: float2, lod: float) -> float4

@@ -10,10 +10,15 @@ struct Clipmap
   let matdataClipmap: RWTexture2D<float4>[CLIPMAP_LEVEL_COUNT];
 }
 
+func clipmap_level_wsize(level: uint) -> float
+{
+  return CLIPMAP_EXTENT_STEP * float(1u << level) * 2.f;
+}
+
 // @TODO: now offset should be snapped, remove redundant calculations
 func calculate_toroidal_dims(w_offset: float2, level: uint) -> int2
 {
-  let worldSize = CLIPMAP_LEVEL_WSIZE(level);
+  let worldSize = clipmap_level_wsize(level);
   let imageSize = float(CLIPMAP_RESOLUTION);
   let levelUvOffset = clamp(w_offset / worldSize, -1.f, 1.f);
   let pixelOffsetRaw = int2(levelUvOffset * imageSize);
@@ -41,7 +46,7 @@ struct ContinentHeightAdjustment
   var relHeightDisplacement: float;
 }
 
-func get_height_adjustment_from_continent(world_pos: float2) -> ContinentHeightAdjustment
+func get_height_adjustment_from_continent(world_pos: float2, terrain: TerrainSourceData) -> ContinentHeightAdjustment
 {
   var adj: ContinentHeightAdjustment = {};
   adj.relHeightContractionCoeff = 1.f;
@@ -64,28 +69,34 @@ func get_height_adjustment_from_continent(world_pos: float2) -> ContinentHeightA
   return adj;
 }
 
-func to_abs_height(h: float) -> float
+func to_abs_height(h: float, terrain: TerrainSourceData) -> float
 {
   return terrain.rangeMin.y + h * (terrain.rangeMax.y - terrain.rangeMin.y);
 }
 
-func wc_to_uv(world_coord: float2) -> float2
+func wc_to_uv(world_coord: float2, terrain: TerrainSourceData) -> float2
 {
   let terrainExtent = terrain.rangeMax - terrain.rangeMin;
   return (world_coord - terrain.rangeMin.xz) / terrainExtent.xz;
 }
 
-func uv_to_wc(uv: float2) -> float2
+func uv_to_wc(uv: float2, terrain: TerrainSourceData) -> float2
 {
   let terrainExtent = terrain.rangeMax - terrain.rangeMin;
   return uv * terrainExtent.xz + terrain.rangeMin.xz;
 }
 
-func sample_rel_height_uv(uv: float2, world_uv: float2) -> float
+func sample_rel_height_uv(
+  uv: float2, world_uv: float2,
+  terrain: TerrainSourceData, constants: Constants) -> float
 {
   var relHeight: float = 0.f;
   if (terrain.heightmapTexSmp != TexSmpIdPair.INVALID)
-    relHeight = sample_bindless_tex_bicubic_lod(terrain.heightmapTexSmp, uv, 0.f).x;
+  {
+    relHeight = sample_tex_catmull_rom_5tap(
+      BindlessSampler2D<float4>(terrain.heightmapTexSmp),
+      uv, 0.f).x;
+  }
 
   relHeight *= 1.f - 2.f * constants.terrainNoiseRelHeightAmp;
   relHeight += constants.terrainNoiseRelHeightAmp;
@@ -97,36 +108,46 @@ func sample_rel_height_uv(uv: float2, world_uv: float2) -> float
   return relHeight;
 }
 
-func sample_height_uv(uv: float2, world_uv: float2, world_coord: float2) -> float
+func sample_height_uv(
+  uv: float2, world_uv: float2, world_coord: float2,
+  terrain: TerrainSourceData, constants: Constants) -> float
 {
-  let continentAdj = get_height_adjustment_from_continent(world_coord);
-  var h: float = sample_rel_height_uv(uv, world_uv);
+  let continentAdj = get_height_adjustment_from_continent(world_coord, terrain);
+  var h: float = sample_rel_height_uv(uv, world_uv, terrain, constants);
   h *= continentAdj.relHeightContractionCoeff;
   h += continentAdj.relHeightDisplacement;
-  h = to_abs_height(h);
+  h = to_abs_height(h, terrain);
   return h;
 }
 
-func sample_rel_height(world_coord: float2) -> float
+func sample_rel_height(
+  world_coord: float2,
+  terrain: TerrainSourceData, constants: Constants) -> float
 {
   let terrainExtent = terrain.rangeMax - terrain.rangeMin;
-  let uv = wc_to_uv(world_coord);
-  let continentAdj = get_height_adjustment_from_continent(world_coord);
-  var h: float = sample_rel_height_uv(uv, uv * terrainExtent.xz);
+  let uv = wc_to_uv(world_coord, terrain);
+  let continentAdj = get_height_adjustment_from_continent(world_coord, terrain);
+  var h: float = sample_rel_height_uv(uv, uv * terrainExtent.xz, terrain, constants);
   h *= continentAdj.relHeightContractionCoeff;
   h += continentAdj.relHeightDisplacement;
   return h;
 }
 
-func sample_splatmask(worldCoord: float2) -> float4
+func sample_splatmask(worldCoord: float2, terrain: TerrainSourceData) -> float4
 {
   var splatmask = float4(0.f);
   if (terrain.splattingMaskTexSmp != TexSmpIdPair.INVALID)
-    splatmask = sample_bindless_tex_bicubic_lod(terrain.splattingMaskTexSmp, wc_to_uv(worldCoord), 0.f);
+  {
+    splatmask = sample_tex_catmull_rom_5tap(
+      BindlessSampler2D<float4>(terrain.splattingMaskTexSmp),
+      wc_to_uv(worldCoord, terrain), 0.f);
+  }
   return splatmask;
 }
 
-func generate_normal(world_coord: float2) -> float3
+func generate_normal(
+  world_coord: float2,
+  terrain: TerrainSourceData, constants: Constants) -> float3
 {
   let wjitter = 1.f; // dx and dy
 
@@ -144,10 +165,10 @@ func generate_normal(world_coord: float2) -> float3
   let zluv = uv - float2(0.f, jitter.y);
   let zguv = uv + float2(0.f, jitter.y);
 
-  let xl = sample_height_uv(xluv, xluv * terrainExtent.xz, xl2);
-  let xg = sample_height_uv(xguv, xguv * terrainExtent.xz, xg2);
-  let zl = sample_height_uv(zluv, zluv * terrainExtent.xz, zl2);
-  let zg = sample_height_uv(zguv, zguv * terrainExtent.xz, zg2);
+  let xl = sample_height_uv(xluv, xluv * terrainExtent.xz, xl2, terrain, constants);
+  let xg = sample_height_uv(xguv, xguv * terrainExtent.xz, xg2, terrain, constants);
+  let zl = sample_height_uv(zluv, zluv * terrainExtent.xz, zl2, terrain, constants);
+  let zg = sample_height_uv(zguv, zguv * terrainExtent.xz, zg2, terrain, constants);
 
   // central numeric differentiation
   return normalize(float3(2.f * (xl - xg), 4.f, 2.f * (zl - zg)));
@@ -242,13 +263,13 @@ func clipmap_gen(
   var color = float3(0.f);
   var matData = float3(0.f);
 
-  let rh = sample_rel_height(worldCoord);
-  let splatmask = sample_splatmask(worldCoord);
+  let rh = sample_rel_height(worldCoord, terrain, constants);
+  let splatmask = sample_splatmask(worldCoord, terrain);
 
   // @TODO: on one hand, displacement should participate in normal gen.
   // On the other hand, it means doing the detail loop for each of the 4
   // pixels. Either way, rn disp looks like shit
-  let baseN = generate_normal(worldCoord);
+  let baseN = generate_normal(worldCoord, terrain, constants);
 
   // U gradient is vec2(1, 0) => take tang as the projection of vec(1,0)
   // onto the orthogonal plane to the normal
@@ -286,7 +307,7 @@ func clipmap_gen(
 
     if (w > EPSILON)
     {
-      let ddxy = float2(CLIPMAP_LEVEL_WSIZE(level)) / scale;
+      let ddxy = float2(clipmap_level_wsize(level)) / scale;
       let lod = log2(max(ddxy.x, ddxy.y));
 
       let gbuf = materialData.get(terrain.details[i].matId).getOpaqueGbufLod(uv, lod, baseN, tang);
@@ -300,9 +321,7 @@ func clipmap_gen(
         let dispCoeff = mat.displacementCoeff;
 
         if (dispTexId != TexSmpIdPair.INVALID && abs(dispCoeff) > EPSILON)
-        {
-          h = sample_bindless_tex_lod(dispTexId, uv, float(level)).x * dispCoeff;
-        }
+          h = BindlessSampler2D<float>(dispTexId).sampleLevel(uv, float(level)) * dispCoeff;
       }
 
       w += h;
@@ -356,7 +375,7 @@ func clipmap_gen(
     n = normalize(n / totw);
   }
 
-  h = to_abs_height(rh);
+  h = to_abs_height(rh, terrain);
 
   clipmap.geomClipmap[level][destImageCoord] = h;
   clipmap.normalClipmap[level][destImageCoord] = n;

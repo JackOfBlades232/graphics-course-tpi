@@ -796,6 +796,7 @@ void WorldRenderer::loadScene(std::filesystem::path path)
   }
   bindlessDset = etna::create_persistent_descriptor_set(builder.build());
 
+  // @TODO: find a way to extend this to all stages
   materialDset = etna::create_persistent_descriptor_set(
     etna::get_shader_program("mesh")
       .dsetBuilder("materialData")
@@ -2064,7 +2065,7 @@ void WorldRenderer::renderWorld(
       {
         auto set = etna::create_descriptor_set(
           cmd_buf,
-          etna::get_shader_program("transfer_terrain_chunk_height_bounds")
+          etna::get_shader_program("transfer_chunk_height_bounds")
             .dsetBuilder()
             .setBuf("bboxes", sceneMgr->getBboxesBuf().genBinding())
             .setBuf("bounds", terrain->chunkHeightBoundsBuf.genBinding())

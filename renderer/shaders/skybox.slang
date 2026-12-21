@@ -8,7 +8,7 @@ func get_envi_ambient_from_skybox(sb: SkyboxSourceData, constants: Constants) ->
   {
     let cubemap = BindlessSamplerCube<float3>(sb.cubemapTexSmp);
     let maxLod = floor(log2(cubemap.getSize().x));
-    ambientCol *= cubemap.SampleLevel(float3(0.f, 1.f, 0.f), maxLod);
+    ambientCol *= cubemap.sampleLevel(float3(0.f, 1.f, 0.f), maxLod);
   }
   return ambientCol;
 }
@@ -16,7 +16,7 @@ func get_envi_ambient_from_skybox(sb: SkyboxSourceData, constants: Constants) ->
 func sample_skybox(dir: float3, sb: SkyboxSourceData, constants: Constants) -> float3
 {
   if (constants.useSkybox)
-    return BindlessSamplerCube<float3>(sb.cubemapTexSmp).Sample(dir);
+    return BindlessSamplerCube<float3>(sb.cubemapTexSmp).sample(dir);
   else
     return float3(0.f);
 }

@@ -42,6 +42,23 @@ func anyflagset(flags: uint, mask: uint) -> bool
   return (flags & mask) != 0;
 }
 
+func get_v4_component(v: float4, i: uint) -> float
+{
+  switch (i)
+  {
+  case 0:
+    return v.x;
+  case 1:
+    return v.y;
+  case 2:
+    return v.z;
+  case 3:
+    return v.w;
+  default:
+    return 0.f;
+  }
+}
+
 interface ITexture1D
 {
   func getSize() -> uint;
@@ -78,6 +95,18 @@ extension<T: ITexelElement> RWTexture3D<T> : ITexture3D
     GetDimensions(width, height, depth);
     return uint3(width, height, depth);
   }
+}
+
+interface ITextureSampler2D<T: ITexelElement>
+{
+  func sample(uv: float2) -> T;
+  func sampleLevel(uv: float2, level: float) -> T;
+}
+
+extension<T: ITexelElement> Sampler2D<T> : ITextureSampler2D<T>
+{
+  func sample(uv: float2) -> T { return Sample(uv); }
+  func sampleLevel(uv: float2, level: float) -> T { return SampleLevel(uv, level); }
 }
 
 interface IBuffer
@@ -183,8 +212,8 @@ func luminance_bt601(col: float4) -> float
 }
 
 // https://gist.github.com/TheRealMJP/bc503b0b87b643d3505d41eab8b332ae
-func sample_tex_catmull_rom_9tap(
-  tex_smp: Sampler2D, uv: float2, tex_size: float2) -> float4
+func sample_tex_catmull_rom_9tap<T: ITextureSampler2D<float4>>(
+  tex_smp: T, uv: float2, tex_size: float2) -> float4
 {
   let samplePos = uv * tex_size;
   let texPos1 = floor(samplePos - 0.5f) + 0.5f;
@@ -216,24 +245,24 @@ func sample_tex_catmull_rom_9tap(
   texPos12 /= tex_size;
 
   var result = float4(0.f);
-  result += tex_smp.SampleLevel(float2(texPos0.x, texPos0.y), 0.f) * w0.x * w0.y;
-  result += tex_smp.SampleLevel(float2(texPos12.x, texPos0.y), 0.f) * w12.x * w0.y;
-  result += tex_smp.SampleLevel(float2(texPos3.x, texPos0.y), 0.f) * w3.x * w0.y;
+  result += tex_smp.sampleLevel(float2(texPos0.x, texPos0.y), 0.f) * w0.x * w0.y;
+  result += tex_smp.sampleLevel(float2(texPos12.x, texPos0.y), 0.f) * w12.x * w0.y;
+  result += tex_smp.sampleLevel(float2(texPos3.x, texPos0.y), 0.f) * w3.x * w0.y;
 
-  result += tex_smp.SampleLevel(float2(texPos0.x, texPos12.y), 0.f) * w0.x * w12.y;
-  result += tex_smp.SampleLevel(float2(texPos12.x, texPos12.y), 0.f) * w12.x * w12.y;
-  result += tex_smp.SampleLevel(float2(texPos3.x, texPos12.y), 0.f) * w3.x * w12.y;
+  result += tex_smp.sampleLevel(float2(texPos0.x, texPos12.y), 0.f) * w0.x * w12.y;
+  result += tex_smp.sampleLevel(float2(texPos12.x, texPos12.y), 0.f) * w12.x * w12.y;
+  result += tex_smp.sampleLevel(float2(texPos3.x, texPos12.y), 0.f) * w3.x * w12.y;
 
-  result += tex_smp.SampleLevel(float2(texPos0.x, texPos3.y), 0.f) * w0.x * w3.y;
-  result += tex_smp.SampleLevel(float2(texPos12.x, texPos3.y), 0.f) * w12.x * w3.y;
-  result += tex_smp.SampleLevel(float2(texPos3.x, texPos3.y), 0.f) * w3.x * w3.y;
+  result += tex_smp.sampleLevel(float2(texPos0.x, texPos3.y), 0.f) * w0.x * w3.y;
+  result += tex_smp.sampleLevel(float2(texPos12.x, texPos3.y), 0.f) * w12.x * w3.y;
+  result += tex_smp.sampleLevel(float2(texPos3.x, texPos3.y), 0.f) * w3.x * w3.y;
 
   return result;
 }
 
 // https://advances.realtimerendering.com/s2016/Filmic%20SMAA%20v7.pptx , p 92
-func sample_tex_catmull_rom_5tap(
-  tex_smp: Sampler2D, uv: float2, tex_size: float2, c: float) -> float4
+func sample_tex_catmull_rom_5tap<T: ITextureSampler2D<float4>>(
+  tex_smp: T, uv: float2, tex_size: float2, c: float) -> float4
 {
   let rtMetrics = float4(1.f / tex_size.xy, tex_size.xy);
 
@@ -250,18 +279,24 @@ func sample_tex_catmull_rom_5tap(
 
   let w12 = w1 + w2;
   let tc12 = rtMetrics.xy * (centerPosition + w2 / w12);
-  let centerColor = tex_smp.SampleLevel(float2(tc12.x, tc12.y), 0);
+  let centerColor = tex_smp.sampleLevel(float2(tc12.x, tc12.y), 0);
 
   let tc0 = rtMetrics.xy * (centerPosition - 1.f);
   let tc3 = rtMetrics.xy * (centerPosition + 2.f);
   let color =
-    tex_smp.SampleLevel(float2(tc12.x, tc0.y), 0) * (w12.x * w0.y) +
-    tex_smp.SampleLevel(float2(tc0.x, tc12.y), 0) * (w0.x * w12.y) +
+    tex_smp.sampleLevel(float2(tc12.x, tc0.y), 0) * (w12.x * w0.y) +
+    tex_smp.sampleLevel(float2(tc0.x, tc12.y), 0) * (w0.x * w12.y) +
     centerColor * (w12.x * w12.y) +
-    tex_smp.SampleLevel(float2(tc3.x, tc12.y), 0) * (w3.x * w12.y) +
-    tex_smp.SampleLevel(float2(tc12.x, tc3.y), 0) * (w12.x * w3.y);
+    tex_smp.sampleLevel(float2(tc3.x, tc12.y), 0) * (w3.x * w12.y) +
+    tex_smp.sampleLevel(float2(tc12.x, tc3.y), 0) * (w12.x * w3.y);
   let w = (w12.x * w0.y) + (w0.x * w12.y) + (w12.x * w12.y) + (w3.x * w12.y) + (w12.x * w3.y);
   return color / w;
+}
+
+func sample_tex_catmull_rom_5tap<T: ITextureSampler2D<float4>>(
+  tex_smp: T, uv: float2, tex_size: float2) -> float4
+{
+  return sample_tex_catmull_rom_5tap(tex_smp, uv, tex_size, 0.f);
 }
 
 func float_to_ordered_uint(v: float) -> uint
@@ -517,7 +552,7 @@ func unpack_tex_smp(id: TexSmpIdPair) -> uint2
   return uint2(uint32_t(id) & 0xFFFF, uint32_t(id) >> 16);
 }
 
-struct BindlessSampler2D<T: ITexelElement> : ITexture2D
+struct BindlessSampler2D<T: ITexelElement> : ITexture2D, ITextureSampler2D<T>
 {
   DescriptorHandle<Texture2D<T>> tex;
   DescriptorHandle<SamplerState> smp;
@@ -529,12 +564,12 @@ struct BindlessSampler2D<T: ITexelElement> : ITexture2D
     smp = DescriptorHandle<SamplerState>(ids.y);
   }
 
-  func Sample(uv: float2) -> T
+  func sample(uv: float2) -> T
   {
     return nonuniform(tex).Sample(nonuniform(smp), uv);
   }
 
-  func SampleLevel(uv: float2, level: float) -> T
+  func sampleLevel(uv: float2, level: float) -> T
   {
     return nonuniform(tex).SampleLevel(nonuniform(smp), uv, level);
   }
@@ -560,12 +595,12 @@ struct BindlessSamplerCube<T: ITexelElement> : ITexture2D
     smp = DescriptorHandle<SamplerState>(ids.y);
   }
 
-  func Sample(dir: float3) -> T
+  func sample(dir: float3) -> T
   {
     return nonuniform(tex).Sample(nonuniform(smp), dir);
   }
 
-  func SampleLevel(dir: float3, level: float) -> T
+  func sampleLevel(dir: float3, level: float) -> T
   {
     return nonuniform(tex).SampleLevel(nonuniform(smp), dir, level);
   }
@@ -591,7 +626,7 @@ struct BindlessSampler2DShadow : ITexture2D
     smp = DescriptorHandle<SamplerComparisonState>(ids.y);
   }
 
-  func SampleCmpLevelZero(uv: float2, ref: float) -> float
+  func sampleCmpLevelZero(uv: float2, ref: float) -> float
   {
     return nonuniform(tex).SampleCmpLevelZero(nonuniform(smp), uv, ref);
   }
@@ -617,7 +652,7 @@ struct BindlessSamplerCubeShadow : ITexture2D
     smp = DescriptorHandle<SamplerComparisonState>(ids.y);
   }
 
-  func SampleCmpLevelZero(dir: float3, ref: float) -> float
+  func sampleCmpLevelZero(dir: float3, ref: float) -> float
   {
     return nonuniform(tex).SampleCmpLevelZero(nonuniform(smp), dir, ref);
   }

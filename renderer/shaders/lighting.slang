@@ -150,7 +150,7 @@ func calculate_csm_shadow_pcf_no_blend(
   let shadowUv = posLightSpaceNDC.xy * 0.5f + 0.5f;
 
   var shadow: float =
-    BindlessSampler2DShadow(lights.directionalLights[lid].shadowmapCascades[cid].map).SampleCmpLevelZero(shadowUv, posLightSpaceNDC.z);
+    BindlessSampler2DShadow(lights.directionalLights[lid].shadowmapCascades[cid].map).sampleCmpLevelZero(shadowUv, posLightSpaceNDC.z);
 
   if (shadow_technique_is_pcf_kernel(tech))
   {
@@ -172,7 +172,7 @@ func calculate_csm_shadow_pcf_no_blend(
         let w = pcf_kernel_weight(x, y, tech);
 
         shadow +=
-          BindlessSampler2DShadow(lights.directionalLights[lid].shadowmapCascades[cid].map).SampleCmpLevelZero(uv, posLightSpaceNDC.z);
+          BindlessSampler2DShadow(lights.directionalLights[lid].shadowmapCascades[cid].map).sampleCmpLevelZero(uv, posLightSpaceNDC.z);
         sampleCount += w;
       }
 
@@ -286,7 +286,7 @@ func calculate_point_light_data(
 
     if (shadow_technique_is_pcf(tech))
     {
-      ld.shadow = BindlessSamplerCubeShadow(lights.pointLights[lid].shadowmap).SampleCmpLevelZero(sampleDir, posLightSpaceNDC.z);
+      ld.shadow = BindlessSamplerCubeShadow(lights.pointLights[lid].shadowmap).sampleCmpLevelZero(sampleDir, posLightSpaceNDC.z);
 
       if (shadow_technique_is_pcf_kernel(tech))
       {
@@ -315,7 +315,7 @@ func calculate_point_light_data(
             let sdir = normalize(baseDir + (float(x) - float(gridDim) * 0.5f) * ud + (float(y) - float(gridDim) * 0.5f) * vd);
             let w = pcf_kernel_weight(x, y, tech);
 
-            ld.shadow += w * BindlessSamplerCubeShadow(lights.pointLights[lid].shadowmap).SampleCmpLevelZero(sdir, posLightSpaceNDC.z);
+            ld.shadow += w * BindlessSamplerCubeShadow(lights.pointLights[lid].shadowmap).sampleCmpLevelZero(sdir, posLightSpaceNDC.z);
             sampleCount += w;
           }
 
@@ -358,7 +358,7 @@ func calculate_spot_light_data(
 
     if (shadow_technique_is_pcf(tech))
     {
-      ld.shadow = BindlessSampler2DShadow(lights.spotLights[lid].shadowmap).SampleCmpLevelZero(shadowUv, posLightSpaceNDC.z);
+      ld.shadow = BindlessSampler2DShadow(lights.spotLights[lid].shadowmap).sampleCmpLevelZero(shadowUv, posLightSpaceNDC.z);
 
       if (shadow_technique_is_pcf_kernel(tech))
       {
@@ -379,7 +379,7 @@ func calculate_spot_light_data(
             let uv = uvBase + uvStep * float2(float(x), float(y));
             let w = pcf_kernel_weight(x, y, tech);
 
-            ld.shadow = w * BindlessSampler2DShadow(lights.spotLights[lid].shadowmap).SampleCmpLevelZero(uv, posLightSpaceNDC.z);
+            ld.shadow = w * BindlessSampler2DShadow(lights.spotLights[lid].shadowmap).sampleCmpLevelZero(uv, posLightSpaceNDC.z);
             sampleCount += w;
           }
 
