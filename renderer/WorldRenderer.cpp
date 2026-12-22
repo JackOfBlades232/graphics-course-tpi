@@ -496,58 +496,6 @@ void WorldRenderer::loadScene(std::filesystem::path path)
       .addressMode = vk::SamplerAddressMode::eRepeat,
       .name = "terrain_clipmap_sampler"});
 
-    for (size_t i = 0; i < CLIPMAP_LEVEL_COUNT; ++i)
-    {
-      terrain->geometryLevelsBindings.emplace_back(
-        0,
-        terrain->geometryClipmap.genBinding(
-          {}, vk::ImageLayout::eGeneral, {.baseLayer = uint32_t(i), .layerCount = 1}),
-        uint32_t(i));
-      terrain->normalLevelsBindings.emplace_back(
-        1,
-        terrain->normalClipmap.genBinding(
-          {}, vk::ImageLayout::eGeneral, {.baseLayer = uint32_t(i), .layerCount = 1}),
-        uint32_t(i));
-      terrain->albedoLevelsBindings.emplace_back(
-        2,
-        terrain->albedoClipmap.genBinding(
-          {}, vk::ImageLayout::eGeneral, {.baseLayer = uint32_t(i), .layerCount = 1}),
-        uint32_t(i));
-      terrain->matdataLevelsBindings.emplace_back(
-        3,
-        terrain->matdataClipmap.genBinding(
-          {}, vk::ImageLayout::eGeneral, {.baseLayer = uint32_t(i), .layerCount = 1}),
-        uint32_t(i));
-      terrain->geometryLevelsSamplerBindings.emplace_back(
-        2,
-        terrain->geometryClipmap.genBinding(
-          terrain->clipmapSampler.get(),
-          vk::ImageLayout::eShaderReadOnlyOptimal,
-          {.baseLayer = uint32_t(i), .layerCount = 1}),
-        uint32_t(i));
-      terrain->normalLevelsSamplerBindings.emplace_back(
-        3,
-        terrain->normalClipmap.genBinding(
-          terrain->clipmapSampler.get(),
-          vk::ImageLayout::eShaderReadOnlyOptimal,
-          {.baseLayer = uint32_t(i), .layerCount = 1}),
-        uint32_t(i));
-      terrain->albedoLevelsSamplerBindings.emplace_back(
-        4,
-        terrain->albedoClipmap.genBinding(
-          terrain->clipmapSampler.get(),
-          vk::ImageLayout::eShaderReadOnlyOptimal,
-          {.baseLayer = uint32_t(i), .layerCount = 1}),
-        uint32_t(i));
-      terrain->matdataLevelsSamplerBindings.emplace_back(
-        5,
-        terrain->matdataClipmap.genBinding(
-          terrain->clipmapSampler.get(),
-          vk::ImageLayout::eShaderReadOnlyOptimal,
-          {.baseLayer = uint32_t(i), .layerCount = 1}),
-        uint32_t(i));
-    }
-
     terrain->chunkHeightBoundsBuf = create_buffer(etna::Buffer::CreateInfo{
       .size = sizeof(ChunkHeightBoundsData),
       .bufferUsage = vk::BufferUsageFlagBits::eStorageBuffer,
@@ -737,48 +685,6 @@ void WorldRenderer::loadScene(std::filesystem::path path)
     spdlog::info("JB_water: water not present");
   }
 
-  auto fragProgInfo = etna::get_shader_program("static_mesh"); // @TODO: remove hack
-  auto compProgInfo = etna::get_shader_program("clipmap_gen_old");
-
-  materialParamsDsetFrag = etna::create_persistent_descriptor_set(
-    fragProgInfo.getDescriptorLayoutId(1),
-    {etna::Binding{0, sceneMgr->getMaterialParamsBuf().genBinding()}});
-  materialParamsDsetComp = etna::create_persistent_descriptor_set(
-    compProgInfo.getDescriptorLayoutId(1),
-    {etna::Binding{0, sceneMgr->getMaterialParamsBuf().genBinding()}});
-
-  // @TODO: pull out
-  std::vector<etna::Binding> texBindings, smpBindings;
-  texBindings.reserve(sceneMgr->getTextures().size());
-  smpBindings.reserve(sceneMgr->getSamplers().size());
-
-  for (size_t i = 0; i < sceneMgr->getTextures().size(); ++i)
-  {
-    const auto& tex = sceneMgr->getTex(TexId(i));
-    etna::Image::ViewParams vps{};
-    if (tex.getCreationFlags() & vk::ImageCreateFlagBits::eCubeCompatible)
-      vps.type = vk::ImageViewType::eCube;
-    texBindings.emplace_back(etna::Binding{
-      0, tex.genBinding({}, vk::ImageLayout::eShaderReadOnlyOptimal, vps), uint32_t(i)});
-    registerManagedImage(tex, fmt::format("bindless_tex_{}[{}]", i, tex.getName()));
-  }
-  for (size_t i = 0; i < sceneMgr->getSamplers().size(); ++i)
-  {
-    const auto& smp = sceneMgr->getSmp(SmpId(i));
-    smpBindings.emplace_back(etna::Binding{0, smp.genBinding(), uint32_t(i)});
-  }
-
-  bindlessTexturesDsetFrag =
-    etna::create_persistent_descriptor_set(fragProgInfo.getDescriptorLayoutId(2), texBindings);
-  bindlessTexturesDsetComp = etna::create_persistent_descriptor_set(
-    compProgInfo.getDescriptorLayoutId(2), std::move(texBindings));
-
-  bindlessSamplersDsetFrag =
-    etna::create_persistent_descriptor_set(fragProgInfo.getDescriptorLayoutId(3), smpBindings);
-  bindlessSamplersDsetComp = etna::create_persistent_descriptor_set(
-    compProgInfo.getDescriptorLayoutId(3), std::move(smpBindings));
-
-  // @TODO wip
   auto builder = etna::get_context().getParameterSets().bindlessDsetBuilder();
   for (size_t i = 0; i < sceneMgr->getTextures().size(); ++i)
   {
@@ -787,7 +693,7 @@ void WorldRenderer::loadScene(std::filesystem::path path)
     if (tex.getCreationFlags() & vk::ImageCreateFlagBits::eCubeCompatible)
       vps.type = vk::ImageViewType::eCube;
     builder.setTex(i, tex.genBinding({}, vk::ImageLayout::eShaderReadOnlyOptimal, vps));
-    // registerManagedImage(tex, fmt::format("bindless_tex_{}[{}]", i, tex.getName()));
+    registerManagedImage(tex, fmt::format("bindless_tex_{}[{}]", i, tex.getName()));
   }
   for (size_t i = 0; i < sceneMgr->getSamplers().size(); ++i)
   {
@@ -806,12 +712,6 @@ void WorldRenderer::loadScene(std::filesystem::path path)
 
 void WorldRenderer::loadShaders()
 {
-  // @TODO remove with bindless
-  etna::create_program(
-    "static_mesh",
-    {RENDERER_SHADERS_ROOT "static_mesh.frag.spv", RENDERER_SHADERS_ROOT "static_mesh.vert.spv"});
-  etna::create_program("clipmap_gen_old", {RENDERER_SHADERS_ROOT "clipmap_gen.comp.spv"});
-
   etna::create_program("mesh", RENDERER_SLANG_SHADERS_ROOT "mesh.slang-main_vs-main_fs.escb");
   etna::create_program("mesh_depth", RENDERER_SLANG_SHADERS_ROOT "mesh.slang-depth_vs.escb");
   etna::create_program(
@@ -853,33 +753,32 @@ void WorldRenderer::loadShaders()
     RENDERER_SLANG_SHADERS_ROOT "clipmap_gen.slang-transfer_chunk_height_bounds.escb");
 
   etna::create_program(
-    "water_mesh",
-    {RENDERER_SHADERS_ROOT "water_mesh.frag.spv",
-     RENDERER_SHADERS_ROOT "tesshquad_mesh.vert.spv",
-     RENDERER_SHADERS_ROOT "tesshquad_mesh.tesc.spv",
-     RENDERER_SHADERS_ROOT "water_mesh.tese.spv"});
-  etna::create_program(
     "transfer_light_matrix",
     RENDERER_SLANG_SHADERS_ROOT "lighting.slang-transfer_light_matrix.escb");
+
   etna::create_program(
-    "water_time_indep_spectra_gen",
-    {RENDERER_SHADERS_ROOT "water_time_indep_spectra_gen.comp.spv"});
+    "water",
+    RENDERER_SLANG_SHADERS_ROOT
+    "water.slang-tesshquad_vs-tesshquad_hull-water_domain-water_fs.escb");
+
   etna::create_program(
-    "water_time_indep_spectra_conjugate",
-    {RENDERER_SHADERS_ROOT "water_time_indep_spectra_conjugate.comp.spv"});
+    "water_indep_spectra_gen",
+    RENDERER_SLANG_SHADERS_ROOT "water_gen.slang-indep_spectra_gen.escb");
   etna::create_program(
-    "water_time_spectra_gen", {RENDERER_SHADERS_ROOT "water_time_spectra_gen.comp.spv"});
-  etna::create_program("water_double_fft", {RENDERER_SHADERS_ROOT "water_double_fft.comp.spv"});
+    "water_indep_spectra_conjugate",
+    RENDERER_SLANG_SHADERS_ROOT "water_conjugate.slang-indep_spectra_gen.escb");
   etna::create_program(
-    "water_extract_geodata", {RENDERER_SHADERS_ROOT "water_extract_geodata.comp.spv"});
+    "water_spectra_gen", RENDERER_SLANG_SHADERS_ROOT "water_gen.slang-spectra_gen.escb");
   etna::create_program(
-    "water_generate_caustic_map", {RENDERER_SHADERS_ROOT "water_generate_caustic_map.comp.spv"});
+    "water_double_fft", RENDERER_SLANG_SHADERS_ROOT "water_gen.slang-double_fft.escb");
   etna::create_program(
-    "water_clear_caustic_map", {RENDERER_SHADERS_ROOT "water_clear_caustic_map.comp.spv"});
+    "water_extract_geodata", RENDERER_SLANG_SHADERS_ROOT "water_gen.slang-extract_geodata.escb");
+
+  etna::create_program("caustics_clear", RENDERER_SLANG_SHADERS_ROOT "caustics.slang-clear.escb");
+  etna::create_program("caustics_gen", RENDERER_SLANG_SHADERS_ROOT "caustics.slang-generate.escb");
   etna::create_program(
-    "water_caustics_convert",
-    {RENDERER_SHADERS_ROOT "water_caustics_convert.frag.spv",
-     RENDERER_SHADERS_ROOT "quad.vert.spv"});
+    "caustics_convert", RENDERER_SHADERS_ROOT "caustics.slang-postfx_vertex_main-convert.escb");
+
   etna::create_program("fog_generate", RENDERER_SLANG_SHADERS_ROOT "fog.slang-fog_generate.escb");
   etna::create_program("fog_apply", RENDERER_SLANG_SHADERS_ROOT "fog.slang-fog_apply.escb");
   etna::create_program(
@@ -1119,10 +1018,10 @@ void WorldRenderer::setupPipelines(vk::Format swapchain_format)
 
   waterMeshPipeline.emplace(
     pipelineManager,
-    "water_mesh",
-    "water_mesh",
-    "water_mesh",
-    "water_mesh",
+    "water",
+    "water",
+    "water",
+    "water",
     waterPipelineCreateInfo);
 
   generateClipmapPipeline = pipelineManager.createComputePipeline("clipmap_gen", {});
@@ -1142,16 +1041,16 @@ void WorldRenderer::setupPipelines(vk::Format swapchain_format)
   vegetationGenerateInstances = pipelineManager.createComputePipeline("grass_gen_instances", {});
 
   waterInitalSpectraGenerate =
-    pipelineManager.createComputePipeline("water_time_indep_spectra_gen", {});
+    pipelineManager.createComputePipeline("water_indep_spectra_gen", {});
   waterInitalSpectraConjugate =
-    pipelineManager.createComputePipeline("water_time_indep_spectra_conjugate", {});
-  waterTimeSpectraGenerate = pipelineManager.createComputePipeline("water_time_spectra_gen", {});
+    pipelineManager.createComputePipeline("water_indep_spectra_conjugate", {});
+  waterTimeSpectraGenerate = pipelineManager.createComputePipeline("water_spectra_gen", {});
   waterDoubleFFT = pipelineManager.createComputePipeline("water_double_fft", {});
   waterExtractGeodata = pipelineManager.createComputePipeline("water_extract_geodata", {});
-  waterClearCausticMap = pipelineManager.createComputePipeline("water_clear_caustic_map", {});
-  waterGenerateCausticMap = pipelineManager.createComputePipeline("water_generate_caustic_map", {});
+  waterClearCausticMap = pipelineManager.createComputePipeline("caustics_clear", {});
+  waterGenerateCausticMap = pipelineManager.createComputePipeline("caustics_gen", {});
   waterCausticMapDebug = pipelineManager.createGraphicsPipeline(
-    "water_caustics_convert",
+    "caustics_convert",
     {
       .blendingConfig =
         {.attachments =
@@ -1175,7 +1074,7 @@ void WorldRenderer::setupPipelines(vk::Format swapchain_format)
         },
     });
   waterCausticMapConvert = pipelineManager.createGraphicsPipeline(
-    "water_caustics_convert",
+    "caustics_convert",
     {
       .blendingConfig =
         {.attachments =

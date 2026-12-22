@@ -31,6 +31,7 @@ static const float EPSILON = 0.00001f;
 static const float BIG_EPSILON = 0.001f;
 
 static const float PI = 3.1415927f;
+static const float TWO_PI = 2.f * PI;
 
 func flagset(flags: uint, flag: uint) -> bool
 {
@@ -57,6 +58,17 @@ func get_v4_component(v: float4, i: uint) -> float
   default:
     return 0.f;
   }
+}
+
+uint bitfield_reverse(value: uint)
+{
+  var x = value;
+  x = ((x >> 1) & 0x55555555u) | ((x & 0x55555555u) << 1);
+  x = ((x >> 2) & 0x33333333u) | ((x & 0x33333333u) << 2);
+  x = ((x >> 4) & 0x0F0F0F0Fu) | ((x & 0x0F0F0F0Fu) << 4);
+  x = ((x >> 8) & 0x00FF00FFu) | ((x & 0x00FF00FFu) << 8);
+  x = (x >> 16) | (x << 16);
+  return x;
 }
 
 interface ITexture1D
@@ -245,17 +257,17 @@ func sample_tex_catmull_rom_9tap<T: ITextureSampler2D<float4>>(
   texPos12 /= tex_size;
 
   var result = float4(0.f);
-  result += tex_smp.sampleLevel(float2(texPos0.x, texPos0.y), 0.f) * w0.x * w0.y;
-  result += tex_smp.sampleLevel(float2(texPos12.x, texPos0.y), 0.f) * w12.x * w0.y;
-  result += tex_smp.sampleLevel(float2(texPos3.x, texPos0.y), 0.f) * w3.x * w0.y;
+  result += tex_smp.sampleLevel(float2(texPos0.x, texPos0.y), 0) * w0.x * w0.y;
+  result += tex_smp.sampleLevel(float2(texPos12.x, texPos0.y), 0) * w12.x * w0.y;
+  result += tex_smp.sampleLevel(float2(texPos3.x, texPos0.y), 0) * w3.x * w0.y;
 
-  result += tex_smp.sampleLevel(float2(texPos0.x, texPos12.y), 0.f) * w0.x * w12.y;
-  result += tex_smp.sampleLevel(float2(texPos12.x, texPos12.y), 0.f) * w12.x * w12.y;
-  result += tex_smp.sampleLevel(float2(texPos3.x, texPos12.y), 0.f) * w3.x * w12.y;
+  result += tex_smp.sampleLevel(float2(texPos0.x, texPos12.y), 0) * w0.x * w12.y;
+  result += tex_smp.sampleLevel(float2(texPos12.x, texPos12.y), 0) * w12.x * w12.y;
+  result += tex_smp.sampleLevel(float2(texPos3.x, texPos12.y), 0) * w3.x * w12.y;
 
-  result += tex_smp.sampleLevel(float2(texPos0.x, texPos3.y), 0.f) * w0.x * w3.y;
-  result += tex_smp.sampleLevel(float2(texPos12.x, texPos3.y), 0.f) * w12.x * w3.y;
-  result += tex_smp.sampleLevel(float2(texPos3.x, texPos3.y), 0.f) * w3.x * w3.y;
+  result += tex_smp.sampleLevel(float2(texPos0.x, texPos3.y), 0) * w0.x * w3.y;
+  result += tex_smp.sampleLevel(float2(texPos12.x, texPos3.y), 0) * w12.x * w3.y;
+  result += tex_smp.sampleLevel(float2(texPos3.x, texPos3.y), 0) * w3.x * w3.y;
 
   return result;
 }
@@ -377,6 +389,17 @@ func quantize4fcol(c: float4) -> uint
   let ub = uint(c.b * 255.f) & 0xFF;
   let ua = uint(c.a * 255.f) & 0xFF;
   return (ua << 24) | (ub << 16) | (ug << 8) | ur;
+}
+
+func refract_vector(incoming: float3, normal: float3, ior: float) -> float3
+{
+  let outgoingCosine = dot(normal, -incoming);
+  let outgoingSine = sqrt(1.f - outgoingCosine * outgoingCosine);
+  let incomingSine = outgoingSine / ior;
+  let incomingCosine = sqrt(1.f - incomingSine * incomingSine);
+  let tangent = normalize(normal * dot(incoming, normal) - incoming);
+  let refractedVector = -(normal * incomingCosine + tangent * incomingSine);
+  return refractedVector;
 }
 
 func identity4x4() -> float4x4

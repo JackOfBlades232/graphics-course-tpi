@@ -284,11 +284,11 @@ func clipmap_gen(
 
     var splatW: float = 1.f; 
     var rangeW: float = 1.f; 
-    if ((terrain.details[i].flags & TERRAIN_DETAIL_USE_MASK_FLAG) != 0)
+    if (flagset(terrain.details[i].flags, TERRAIN_DETAIL_USE_MASK_FLAG))
     {
       splatW = get_v4_component(splatmask, terrain.details[i].splattingCompId);
     }
-    if ((terrain.details[i].flags & TERRAIN_DETAIL_USE_RH_RANGE_FLAG) != 0)
+    if (flagset(terrain.details[i].flags, TERRAIN_DETAIL_USE_RH_RANGE_FLAG))
     {
       let hForRange = rh + 0.05f * (basic_noise(float(i) * (worldCoord + uv)) - 0.5f);
       let ld = max(terrain.details[i].heightRange.x - hForRange, 0.f);

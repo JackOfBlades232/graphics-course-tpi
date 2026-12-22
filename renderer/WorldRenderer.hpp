@@ -149,14 +149,6 @@ private:
     etna::Image normalClipmap{};
     etna::Image albedoClipmap{};
     etna::Image matdataClipmap{};
-    std::vector<etna::Binding> geometryLevelsBindings{};
-    std::vector<etna::Binding> normalLevelsBindings{};
-    std::vector<etna::Binding> albedoLevelsBindings{};
-    std::vector<etna::Binding> matdataLevelsBindings{};
-    std::vector<etna::Binding> geometryLevelsSamplerBindings{};
-    std::vector<etna::Binding> normalLevelsSamplerBindings{};
-    std::vector<etna::Binding> albedoLevelsSamplerBindings{};
-    std::vector<etna::Binding> matdataLevelsSamplerBindings{};
 
     etna::Buffer source{};
     TerrainSourceData sourceData{};
@@ -338,11 +330,6 @@ private:
 
   etna::Buffer stubUniBuffer;
   etna::Buffer stubStorageBuffer;
-
-  etna::PersistentDescriptorSet materialParamsDsetFrag, bindlessTexturesDsetFrag,
-    bindlessSamplersDsetFrag;
-  etna::PersistentDescriptorSet materialParamsDsetComp, bindlessTexturesDsetComp,
-    bindlessSamplersDsetComp;
 
   etna::PersistentDescriptorSet bindlessDset;
   etna::PersistentDescriptorSet materialDset;

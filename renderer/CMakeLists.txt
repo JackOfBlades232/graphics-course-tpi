@@ -11,26 +11,6 @@ add_executable(renderer
 target_link_libraries(renderer
   PRIVATE glfw etna glm::glm wsi gui scene render_utils render_components)
 
-target_add_shaders(renderer
-  shaders/clipmap_gen.comp
-  shaders/static_mesh.vert
-  shaders/static_mesh.frag
-  shaders/static_mesh_depth.vert
-  shaders/tesshquad_mesh.vert
-  shaders/tesshquad_mesh.tesc
-  shaders/water_mesh.tese
-  shaders/water_mesh.frag
-  shaders/water_time_indep_spectra_gen.comp
-  shaders/water_time_indep_spectra_conjugate.comp
-  shaders/water_time_spectra_gen.comp
-  shaders/water_double_fft.comp
-  shaders/water_extract_geodata.comp
-  shaders/water_generate_caustic_map.comp
-  shaders/water_clear_caustic_map.comp
-  shaders/water_caustics_convert.frag
-  shaders/quad.vert
-)
-
 target_add_shaders_slang(renderer
   SHADER shaders/ssao.slang postfx_vertex_main ssao_generate
   SHADER shaders/ssao.slang postfx_vertex_main ssao_blur
@@ -55,4 +35,12 @@ target_add_shaders_slang(renderer
   SHADER shaders/grass.slang main_vs main_fs
   SHADER shaders/grass.slang main_vs no_prepass_fs
   SHADER shaders/grass.slang depth_vs depth_fs
+  SHADER shaders/water_gen.slang indep_spectra_gen
+  SHADER shaders/water_gen.slang indep_spectra_conjugate
+  SHADER shaders/water_gen.slang spectra_gen
+  SHADER shaders/water_gen.slang double_fft
+  SHADER shaders/water_gen.slang extract_geodata
+  SHADER shaders/caustics.slang clear
+  SHADER shaders/caustics.slang postfx_vertex_main convert
+  SHADER shaders/water.slang tesshquad_vs tesshquad_hull water_domain water_fs
 )

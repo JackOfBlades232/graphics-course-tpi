@@ -556,6 +556,14 @@ struct WaterSourceData
   uint pad0_, pad1_, pad2_;
 };
 
+struct WaterFFTPushConstants
+{
+  bool vert;
+  bool invert; // for debuge
+  bool scale;
+  bool permute;
+};
+
 // Vegetation
 //
 
