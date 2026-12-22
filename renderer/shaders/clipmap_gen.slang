@@ -93,9 +93,8 @@ func sample_rel_height_uv(
   var relHeight: float = 0.f;
   if (terrain.heightmapTexSmp != TexSmpIdPair.INVALID)
   {
-    relHeight = sample_tex_catmull_rom_5tap(
-      BindlessSampler2D<float4>(terrain.heightmapTexSmp),
-      uv, 0.f).x;
+    relHeight = sample_tex_catmull_rom_9tap(
+      BindlessSampler2D<float4>(terrain.heightmapTexSmp), uv).x;
   }
 
   relHeight *= 1.f - 2.f * constants.terrainNoiseRelHeightAmp;
@@ -138,9 +137,8 @@ func sample_splatmask(worldCoord: float2, terrain: TerrainSourceData) -> float4
   var splatmask = float4(0.f);
   if (terrain.splattingMaskTexSmp != TexSmpIdPair.INVALID)
   {
-    splatmask = sample_tex_catmull_rom_5tap(
-      BindlessSampler2D<float4>(terrain.splattingMaskTexSmp),
-      wc_to_uv(worldCoord, terrain), 0.f);
+    splatmask = sample_tex_catmull_rom_9tap(
+      BindlessSampler2D<float4>(terrain.splattingMaskTexSmp), wc_to_uv(worldCoord, terrain));
   }
   return splatmask;
 }
@@ -184,7 +182,7 @@ struct SampledDetail
 }
 
 [shader("compute")]
-[numthreads(64, 1, 1)]
+[numthreads(CLIPMAP_WORK_GROUP_SIZE, 1, 1)]
 func clipmap_gen(
   threadId: uint3 : SV_DispatchThreadID,
   uniform clipmap: Clipmap,

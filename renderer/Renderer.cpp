@@ -98,8 +98,9 @@ void Renderer::debugInput(const Keyboard& kb, const Mouse& ms, bool mouse_captur
   {
     const int retval = std::system("cd " GRAPHICS_COURSE_ROOT "/build"
                                    " && cmake --build . --target renderer_shaders"
-                                   " && cmake --build . --target render_utils_shaders"
-                                   " && cmake --build . --target render_components_shaders");
+                                   " && cmake --build . --target renderer_slang_shaders"
+                                   " && cmake --build . --target render_utils_slang_shaders"
+                                   " && cmake --build . --target render_components_slang_shaders");
     if (retval != 0)
       spdlog::warn("Shader recompilation returned a non-zero return code!");
     else

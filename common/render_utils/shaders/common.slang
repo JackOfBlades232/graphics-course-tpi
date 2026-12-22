@@ -97,7 +97,7 @@ extension<T: ITexelElement> RWTexture3D<T> : ITexture3D
   }
 }
 
-interface ITextureSampler2D<T: ITexelElement>
+interface ITextureSampler2D<T: ITexelElement> : ITexture2D
 {
   func sample(uv: float2) -> T;
   func sampleLevel(uv: float2, level: float) -> T;
@@ -293,10 +293,14 @@ func sample_tex_catmull_rom_5tap<T: ITextureSampler2D<float4>>(
   return color / w;
 }
 
-func sample_tex_catmull_rom_5tap<T: ITextureSampler2D<float4>>(
-  tex_smp: T, uv: float2, tex_size: float2) -> float4
+func sample_tex_catmull_rom_9tap<T: ITextureSampler2D<float4>>(tex_smp: T, uv: float2) -> float4
 {
-  return sample_tex_catmull_rom_5tap(tex_smp, uv, tex_size, 0.f);
+  return sample_tex_catmull_rom_9tap(tex_smp, uv, tex_smp.getSize());
+}
+
+func sample_tex_catmull_rom_5tap<T: ITextureSampler2D<float4>>(tex_smp: T, uv: float2) -> float4
+{
+  return sample_tex_catmull_rom_5tap(tex_smp, uv, tex_smp.getSize(), 0.f);
 }
 
 func float_to_ordered_uint(v: float) -> uint
@@ -552,7 +556,7 @@ func unpack_tex_smp(id: TexSmpIdPair) -> uint2
   return uint2(uint32_t(id) & 0xFFFF, uint32_t(id) >> 16);
 }
 
-struct BindlessSampler2D<T: ITexelElement> : ITexture2D, ITextureSampler2D<T>
+struct BindlessSampler2D<T: ITexelElement> : ITextureSampler2D<T>
 {
   DescriptorHandle<Texture2D<T>> tex;
   DescriptorHandle<SamplerState> smp;

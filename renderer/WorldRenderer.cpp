@@ -794,9 +794,9 @@ void WorldRenderer::loadScene(std::filesystem::path path)
     const auto& smp = sceneMgr->getSmp(SmpId(i));
     builder.setSmp(i, smp.genBinding());
   }
+
   bindlessDset = etna::create_persistent_descriptor_set(builder.build());
 
-  // @TODO: find a way to extend this to all stages
   materialDset = etna::create_persistent_descriptor_set(
     etna::get_shader_program("mesh")
       .dsetBuilder("materialData")
@@ -3801,8 +3801,9 @@ void WorldRenderer::drawGui()
         ImGui::Checkbox("Draw terrain splatted details", &drawTerrainSplattedDetail);
         ImGui::SliderFloat("Terrain noise rel amplitude", &terrainNoiseRelHeightAmp, 0.f, 0.2f);
         ImGui::SliderFloat("Terrain noise period", &terrainNoisePeriod, 0.0001f, 2.f);
+        ImGui::Checkbox("Debug invalidate clipmap every frame", &invalidateClipmapEveryFrame);
         if (
-          prevDetailOn != drawTerrainSplattedDetail ||
+          invalidateClipmapEveryFrame || prevDetailOn != drawTerrainSplattedDetail ||
           !shader_feq(prevTerrainNoiseRelHeightAmp, terrainNoiseRelHeightAmp) ||
           !shader_feq(prevTerrainNoisePeriod, terrainNoisePeriod))
         {
@@ -4421,6 +4422,7 @@ void WorldRenderer::loadDebugConfig()
   spotLightShadowsSettings = unwrap(reader.read<ShadowsSettings>());
   directionalLightShadowsSettings = unwrap(reader.read<ShadowsSettings>());
   drawCascadesInSolidColor = unwrap(reader.read<bool>());
+  invalidateClipmapEveryFrame = unwrap(reader.read<bool>());
   terrainNoiseRelHeightAmp = unwrap(reader.read<float>());
   terrainNoisePeriod = unwrap(reader.read<float>());
   vegetationRenderingDistance = unwrap(reader.read<float>());
@@ -4512,6 +4514,7 @@ void WorldRenderer::saveDebugConfig()
   ETNA_VERIFY(writer.write(spotLightShadowsSettings));
   ETNA_VERIFY(writer.write(directionalLightShadowsSettings));
   ETNA_VERIFY(writer.write(drawCascadesInSolidColor));
+  ETNA_VERIFY(writer.write(invalidateClipmapEveryFrame));
   ETNA_VERIFY(writer.write(terrainNoiseRelHeightAmp));
   ETNA_VERIFY(writer.write(terrainNoisePeriod));
   ETNA_VERIFY(writer.write(vegetationRenderingDistance));

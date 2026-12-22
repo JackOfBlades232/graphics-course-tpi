@@ -408,6 +408,7 @@ private:
   ShadowsSettings spotLightShadowsSettings{};
   ShadowsSettings directionalLightShadowsSettings{.technique = ShadowTechnique::PCF5X5};
   bool drawCascadesInSolidColor = false;
+  bool invalidateClipmapEveryFrame = false;
   // @TODO: graduate to JB_terrain
   float terrainNoiseRelHeightAmp = 0.001f;
   float terrainNoisePeriod = 0.25f;

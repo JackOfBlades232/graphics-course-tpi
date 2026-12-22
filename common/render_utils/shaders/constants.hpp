@@ -421,7 +421,7 @@ struct TerrainSourceData
   TerrainVegetationRule vegetationTypes[TERRAIN_MAX_VEGETATION_TYPES];
 };
 
-static const uint CLIPMAP_WORK_GROUP_SIZE = 64;
+static const uint CLIPMAP_WORK_GROUP_SIZE = 128;
 
 static const uint CLIPMAP_LEVEL_COUNT = 8;
 
