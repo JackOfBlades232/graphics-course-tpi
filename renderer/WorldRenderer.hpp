@@ -494,6 +494,11 @@ private:
   void bindGeomRoClipmap(etna::DsetBindingBuilder& builder);
   void bindClipmapStub(etna::DsetBindingBuilder& builder);
 
+  void bindMaterials(
+    vk::CommandBuffer cmd_buf, vk::PipelineLayout pipe_layout, vk::PipelineBindPoint bp);
+  void bindBindless(
+    vk::CommandBuffer cmd_buf, vk::PipelineLayout pipe_layout, vk::PipelineBindPoint bp);
+
   void bindWaterFFTBuffers(etna::DsetBindingBuilder& builder);
   void bindWaterCascadeTex(
     etna::DsetBindingBuilder& builder,

@@ -41,6 +41,7 @@ target_add_shaders_slang(renderer
   SHADER shaders/water_gen.slang double_fft
   SHADER shaders/water_gen.slang extract_geodata
   SHADER shaders/caustics.slang clear
+  SHADER shaders/caustics.slang generate
   SHADER shaders/caustics.slang postfx_vertex_main convert
   SHADER shaders/water.slang tesshquad_vs tesshquad_hull water_domain water_fs
 )

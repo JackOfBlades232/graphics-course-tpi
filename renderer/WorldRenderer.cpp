@@ -767,7 +767,7 @@ void WorldRenderer::loadShaders()
     RENDERER_SLANG_SHADERS_ROOT "water_gen.slang-indep_spectra_gen.escb");
   etna::create_program(
     "water_indep_spectra_conjugate",
-    RENDERER_SLANG_SHADERS_ROOT "water_conjugate.slang-indep_spectra_gen.escb");
+    RENDERER_SLANG_SHADERS_ROOT "water_gen.slang-indep_spectra_conjugate.escb");
   etna::create_program(
     "water_spectra_gen", RENDERER_SLANG_SHADERS_ROOT "water_gen.slang-spectra_gen.escb");
   etna::create_program(
@@ -1463,7 +1463,6 @@ void WorldRenderer::renderScene(vk::CommandBuffer cmd_buf, SceneRenderPassInfo&&
             .setBuf("markedInstances", srpi.vctx->culledInstancesBuf.genBinding())
             .setCbuf("constants", constants->get().genBinding())
             .setCbuf("water", water->source.genBinding())
-            .setCbuf("constants", constants->get().genBinding())
             .setCbuf("viewParams", srpi.vctx->viewParamsBuf.get().genBinding())
             .setBuf("viewData", srpi.vctx->viewDataBuf.genBinding())
             .setCbuf("skybox", (skybox ? skybox->source : stubUniBuffer).genBinding())
@@ -1525,6 +1524,8 @@ void WorldRenderer::renderScene(vk::CommandBuffer cmd_buf, SceneRenderPassInfo&&
         0,
         {sceneDset->getVkSet()},
         {});
+      if (passHasFragmentStage(srpi.pass))
+        bindMaterials(cmd_buf, pipe.getVkPipelineLayout(), vk::PipelineBindPoint::eGraphics);
 
       cmd_buf.bindPipeline(vk::PipelineBindPoint::eGraphics, pipe.getVkPipeline());
 
@@ -1629,6 +1630,7 @@ void WorldRenderer::renderScene(vk::CommandBuffer cmd_buf, SceneRenderPassInfo&&
         0,
         {vegetationDset->getVkSet()},
         {});
+      bindMaterials(cmd_buf, pipe.getVkPipelineLayout(), vk::PipelineBindPoint::eGraphics);
 
       cmd_buf.bindPipeline(vk::PipelineBindPoint::eGraphics, pipe.getVkPipeline());
 
@@ -1699,31 +1701,6 @@ void WorldRenderer::renderWorld(
     initialTransition = false;
   }
 
-  cmd_buf.bindDescriptorSets(
-    vk::PipelineBindPoint::eGraphics,
-    staticMeshPipeline->get(SceneRenderingPass::COLOR_AFTER_PREPASS).getVkPipelineLayout(),
-    materialDsetId,
-    {materialDset.getVkSet()},
-    {});
-  cmd_buf.bindDescriptorSets(
-    vk::PipelineBindPoint::eGraphics,
-    staticMeshPipeline->get(SceneRenderingPass::COLOR_AFTER_PREPASS).getVkPipelineLayout(),
-    etna::BINDLESS_SPACE,
-    {bindlessDset.getVkSet()},
-    {});
-  cmd_buf.bindDescriptorSets(
-    vk::PipelineBindPoint::eCompute,
-    generateClipmapPipeline.getVkPipelineLayout(),
-    materialDsetId,
-    {materialDset.getVkSet()},
-    {});
-  cmd_buf.bindDescriptorSets(
-    vk::PipelineBindPoint::eCompute,
-    generateClipmapPipeline.getVkPipelineLayout(),
-    etna::BINDLESS_SPACE,
-    {bindlessDset.getVkSet()},
-    {});
-
   {
     ETNA_PROFILE_GPU(cmd_buf, renderDeferred);
 
@@ -1749,6 +1726,8 @@ void WorldRenderer::renderWorld(
           0,
           {set.getVkSet()},
           {});
+        bindMaterials(
+          cmd_buf, generateClipmapPipeline.getVkPipelineLayout(), vk::PipelineBindPoint::eCompute);
 
         cmd_buf.bindPipeline(
           vk::PipelineBindPoint::eCompute, generateClipmapPipeline.getVkPipeline());
@@ -2185,9 +2164,12 @@ void WorldRenderer::renderWorld(
                            .setBuf("viewData", mainViewContext->viewDataBuf.genBinding())
                            .setCbuf("lights", lights->get().genBinding())
                            .setBuf("lightMats", lightMatricesBuf.genBinding());
-          bindWaterCascadeTex(builder, "displacement", &WaterRenderingData::Cascade::displacement);
-          bindWaterCascadeTex(builder, "derivatives", &WaterRenderingData::Cascade::derivatives);
-          bindWaterCascadeTex(builder, "turbulence", &WaterRenderingData::Cascade::turbulence);
+          bindWaterCascadeTexSampled(
+            builder, "displacement", &WaterRenderingData::Cascade::displacement);
+          bindWaterCascadeTexSampled(
+            builder, "derivatives", &WaterRenderingData::Cascade::derivatives);
+          bindWaterCascadeTexSampled(
+            builder, "turbulence", &WaterRenderingData::Cascade::turbulence);
           auto set = etna::create_descriptor_set(cmd_buf, builder.build());
           etna::flush_barriers(cmd_buf);
 
@@ -3025,6 +3007,7 @@ void WorldRenderer::renderWorld(
         0,
         {set.getVkSet()},
         {});
+      bindBindless(cmd_buf, gbufferResolver->pipelineLayout(), vk::PipelineBindPoint::eGraphics);
 
       gbufferResolver->render(cmd_buf, opaqueTarget.get(), opaqueTarget.getView({}));
     }
@@ -3172,6 +3155,7 @@ void WorldRenderer::renderWorld(
           0,
           {set.getVkSet()},
           {});
+        bindBindless(cmd_buf, fogGenerate.getVkPipelineLayout(), vk::PipelineBindPoint::eCompute);
 
         cmd_buf.bindPipeline(vk::PipelineBindPoint::eCompute, fogGenerate.getVkPipeline());
 
@@ -3389,6 +3373,18 @@ void WorldRenderer::bindWaterCascadeTexSampled(
         .genBinding(defaultWrapSampler.get(), vk::ImageLayout::eShaderReadOnlyOptimal),
       c);
   }
+}
+
+void WorldRenderer::bindMaterials(
+  vk::CommandBuffer cmd_buf, vk::PipelineLayout pipe_layout, vk::PipelineBindPoint bp)
+{
+  cmd_buf.bindDescriptorSets(bp, pipe_layout, materialDsetId, {materialDset.getVkSet()}, {});
+  bindBindless(cmd_buf, pipe_layout, bp);
+}
+void WorldRenderer::bindBindless(
+  vk::CommandBuffer cmd_buf, vk::PipelineLayout pipe_layout, vk::PipelineBindPoint bp)
+{
+  cmd_buf.bindDescriptorSets(bp, pipe_layout, etna::BINDLESS_SPACE, {bindlessDset.getVkSet()}, {});
 }
 
 static constexpr auto build_light_names_from_struct()
