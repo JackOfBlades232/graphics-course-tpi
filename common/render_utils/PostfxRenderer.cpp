@@ -14,19 +14,7 @@ PostfxRenderer::PostfxRenderer(CreateInfo info)
   programId = etna::get_program_id(info.shaderProgramName.c_str());
 
   if (programId == etna::ShaderProgramId::Invalid)
-  {
-    // @TODO: fix this hack after migration
-    if (info.fragShaderPath.ends_with(".escb"))
-    {
-      programId = etna::create_program(info.shaderProgramName.c_str(), info.fragShaderPath.c_str());
-    }
-    else
-    {
-      programId = etna::create_program(
-        info.shaderProgramName.c_str(),
-        {RENDER_UTILS_SHADERS_ROOT "quad.vert.spv", info.fragShaderPath.c_str()});
-    }
-  }
+    programId = etna::create_program(info.shaderProgramName.c_str(), info.fragShaderPath.c_str());
 
   std::vector<vk::Format> attachmentFormats{};
   std::vector<vk::PipelineColorBlendAttachmentState> attachments{};

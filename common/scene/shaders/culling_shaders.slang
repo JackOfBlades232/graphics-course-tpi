@@ -95,10 +95,10 @@ func calculate_depth_bounds(
   let localFirstElem = globId * CALC_DEPTH_BOUNDS_ELEMS_PER_THREAD;
   let localElemCount = min(CALC_DEPTH_BOUNDS_ELEMS_PER_THREAD, dsize - localFirstElem);
 
-  MinMax mm = MinMax(FLT_MAX, -FLT_MAX);
+  var mm = MinMax(FLT_MAX, -FLT_MAX);
   for (var e: uint = localFirstElem; e < localFirstElem + localElemCount; ++e)
   {
-    IndirectCommand cmd = commands[instances[e].commandId];
+    let cmd = commands[instances[e].commandId];
     if (e < cmd.firstInstance + cmd.instanceCount)
     {
       mm.minv = min(mm.minv, instances[e].minViewZ);

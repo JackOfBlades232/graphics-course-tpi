@@ -12,9 +12,9 @@ func expand_bbox(base: BBox, addition: float) -> BBox
 
 func get_inst_bbox(inst: CullableInstance, bboxes: StructuredBuffer<BBox>) -> BBox
 {
-  if (flagset(inst.flags, InstanceFlags::WATER_CHUNK))
+  if (flagset(inst.flags, InstanceFlags.WATER_CHUNK))
     return expand_bbox(bboxes[inst.instId], 1.f);
-  if (flagset(inst.flags, InstanceFlags::TERRAIN_CHUNK))
+  if (flagset(inst.flags, InstanceFlags.TERRAIN_CHUNK))
     return bboxes[inst.instId];
   else
     return bboxes[inst.commandId];
@@ -26,7 +26,7 @@ func get_inst_matrix(
   constants: Constants) -> float4x4
 {
   // Bboxes are already world-space for chunks relative to toroidal center.
-  if (anyflagset(inst.flags, InstanceFlags::TERRAIN_CHUNK | InstanceFlags::WATER_CHUNK))
+  if (anyflagset(inst.flags, InstanceFlags.TERRAIN_CHUNK | InstanceFlags.WATER_CHUNK))
     return translation4x4(float3(constants.toroidalUpdatePlayerWorldPos.x, 0.f, constants.toroidalUpdatePlayerWorldPos.y));
   else
     return instance_matrices[inst.instId];

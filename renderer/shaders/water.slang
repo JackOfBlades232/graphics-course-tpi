@@ -10,9 +10,9 @@ struct TeOutput
 {
   var pos:             float4 : SV_Position;
   var wPos:            float3 : POS;
-  var wInitPlanarPos:  float3 : INITPOS;
+  var wInitPlanarPos:  float2 : INITPOS;
   var screenTc:        float2 : TC;
-  var shoreFoamFactor: float2 : FOAM;
+  var shoreFoamFactor: float  : FOAM;
 }
 
 struct FsOutput
@@ -22,7 +22,6 @@ struct FsOutput
 }
 
 uniform let water: ConstantBuffer<WaterSourceData>;
-uniform let constants: ConstantBuffer<Constants>;
 uniform let viewParams: ConstantBuffer<ViewParams>;
 uniform let viewData: StructuredBuffer<ViewData>;
 uniform let skybox: ConstantBuffer<SkyboxSourceData>;
@@ -140,7 +139,7 @@ func water_domain(
   teOut.wInitPlanarPos = pointXZ;
   teOut.shoreFoamFactor = shoreFoam;
 
-  teOut.pos = mul(float4(teOut.wPos, 1.f), adjust_viewproj_mat(viewParams, viewData));
+  teOut.pos = mul(float4(teOut.wPos, 1.f), adjust_viewproj_mat(viewParams, viewData[0]));
 
   teOut.screenTc = 0.5f * teOut.pos.xy / teOut.pos.w + 0.5f;
 
@@ -191,7 +190,7 @@ func water_fs(teOut: TeOutput) -> FsOutput
 
       let t = (screenZ - linz) / dot(refractedVector, viewParams.viewDir);
       let intersection = teOut.wPos + t * refractedVector;
-      let instersectionNdc = adjust_viewproj_mat(viewParams, viewData) * float4(intersection, 1.f);
+      let instersectionNdc = mul(float4(intersection, 1.f), adjust_viewproj_mat(viewParams, viewData[0]));
       let intersectionUv = (instersectionNdc.xy / instersectionNdc.w) * 0.5f + 0.5f;
 
       let distortedTc = clamp(intersectionUv, 0.f, 1.f);
@@ -239,7 +238,7 @@ func water_fs(teOut: TeOutput) -> FsOutput
         }
       }
 
-      waterRefractedLight = mix(
+      waterRefractedLight = lerp(
         rc,
         water.lightingRefractionColor,
         smoothstep(0.f, 1.f, clamp(depthDiff / water.lightingRefractionDepth, 0.f, 1.f)));
@@ -335,7 +334,7 @@ func water_fs(teOut: TeOutput) -> FsOutput
 
     let a = roughness * roughness;
     let a2 = a * a;
-    let f = conductor_frensel_shlick(vec3(0.0615636836452032f), hv);
+    let f = conductor_frensel_shlick(float3(0.0615636836452032f), hv);
     let spec_bsdf = float3(nl * specular_brdf(nl, nv, hl, hv, nh, a2));
 
     spec = f * spec_bsdf;

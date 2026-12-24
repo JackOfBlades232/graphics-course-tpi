@@ -10,7 +10,6 @@
 #include <render_components/DebugDrawer.hpp>
 
 #include <render_utils/PostfxRenderer.hpp>
-#include <render_utils/BitonicSort.hpp>
 #include <render_utils/DoubleBuffer.hpp>
 #include <render_utils/BboxRenderer.hpp>
 #include <render_utils/QuadRenderer.hpp>
@@ -333,6 +332,7 @@ private:
 
   etna::PersistentDescriptorSet bindlessDset;
   etna::PersistentDescriptorSet materialDset;
+  uint32_t materialDsetId = uint32_t(-1);
 
   bool initialTransition = true; // @HACK
 
@@ -492,6 +492,17 @@ private:
   void bindClipmap(etna::DsetBindingBuilder& builder);
   void bindRwClipmap(etna::DsetBindingBuilder& builder);
   void bindGeomRoClipmap(etna::DsetBindingBuilder& builder);
+  void bindClipmapStub(etna::DsetBindingBuilder& builder);
+
+  void bindWaterFFTBuffers(etna::DsetBindingBuilder& builder);
+  void bindWaterCascadeTex(
+    etna::DsetBindingBuilder& builder,
+    const char* name,
+    const etna::Image WaterRenderingData::Cascade::*tex);
+  void bindWaterCascadeTexSampled(
+    etna::DsetBindingBuilder& builder,
+    const char* name,
+    const etna::Image WaterRenderingData::Cascade::*tex);
 
   void queueClipmapInvalidation()
   {

@@ -11,7 +11,7 @@ struct ConvertOutput
 [shader("compute")]
 [numthreads(WATER_WORKGROUP_DIM, WATER_WORKGROUP_DIM, 1)]
 func clear(
-  threadId: uint : SV_DispatchThreadID,
+  threadId: uint3 : SV_DispatchThreadID,
   accum: RWStructuredBuffer<uint>)
 {
   let imCoord = int2(threadId.xy);
@@ -36,7 +36,8 @@ func sample_cascade(
   world_planar_pos: float2, cid: uint,
   displacement: Sampler2D<float3>[WATER_CASCADE_COUNT],
   derivatives: Sampler2D<float4>[WATER_CASCADE_COUNT],
-  turbulence: Sampler2D<float>[WATER_CASCADE_COUNT]) -> Cascade
+  turbulence: Sampler2D<float>[WATER_CASCADE_COUNT],
+  water: WaterSourceData) -> Cascade
 {
   var l: float = 0.f;
   switch (cid)
@@ -64,7 +65,7 @@ func sample_cascade(
 [shader("compute")]
 [numthreads(WATER_WORKGROUP_DIM, WATER_WORKGROUP_DIM, 1)]
 func generate(
-  threadId: uint : SV_DispatchThreadID,
+  threadId: uint3 : SV_DispatchThreadID,
   accum: RWStructuredBuffer<uint>,
   displacement: Sampler2D<float3>[WATER_CASCADE_COUNT],
   derivatives: Sampler2D<float4>[WATER_CASCADE_COUNT],
@@ -85,30 +86,30 @@ func generate(
   if (imCoord.x >= WATER_CAUSTIC_MAP_RES || imCoord.y >= WATER_CAUSTIC_MAP_RES)
     return;
 
-  let disp = float3(0.f);
+  var disp = float3(0.f);
   var dydx: float = 0.f;
   var dydz: float = 0.f;
   var dxdx: float = 0.f;
   var dzdz: float = 0.f;
-  var turbulence: float = 0.f;
+  var turb: float = 0.f;
 
-  var planarPos: float2 = constants.toroidalUpdatePlayerWorldPos.xy,
+  var planarPos: float2 = constants.toroidalUpdatePlayerWorldPos.xy;
   planarPos += float2(imOffset) * causticTexelWorldSize;
 
   for (var cid: uint = 0; cid < WATER_CASCADE_COUNT; ++cid)
   {
-    let data = sample_cascade(planarPos, cid, displacement, derivatives, turbulence);
+    let data = sample_cascade(planarPos, cid, displacement, derivatives, turbulence, water);
     disp += data.disp;
     dydx += data.dydx;
     dydz += data.dydz;
     dxdx += data.dxdx;
     dzdz += data.dzdz;
-    turbulence += data.turbulence;
+    turb += data.turbulence;
   }
 
   var foamFactor: float = 0.f;
   if (water.hasFoam)
-    foamFactor = smoothstep(0.f, 1.f, clamp(water.foamTurbulenceFadeout - turbulence, 0.f, 1.f));
+    foamFactor = smoothstep(0.f, 1.f, clamp(water.foamTurbulenceFadeout - turb, 0.f, 1.f));
   if (foamFactor >= 0.99f)
     return;
 
@@ -125,7 +126,7 @@ func generate(
 
   for (var i: uint = 0; i < lights.directionalLightsCount; ++i)
   {
-    let ld = calculate_directional_light_data(i, pos, csmd, SHADOW_TECHNIQUE_SIMPLE, lights, constants, lightMats);
+    let ld = calculate_directional_light_data(i, pos, csmd, ShadowTechnique.SIMPLE, lights, constants, lightMats);
     // if (ld.shadow <= 0.01f)
     //   continue;
     if (dot(ld.direction, normal) <= 0.f)

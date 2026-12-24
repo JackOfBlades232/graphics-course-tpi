@@ -60,9 +60,9 @@ func get_v4_component(v: float4, i: uint) -> float
   }
 }
 
-uint bitfield_reverse(value: uint)
+func bitfield_reverse(val: uint) -> uint
 {
-  var x = value;
+  var x = val;
   x = ((x >> 1) & 0x55555555u) | ((x & 0x55555555u) << 1);
   x = ((x >> 2) & 0x33333333u) | ((x & 0x33333333u) << 2);
   x = ((x >> 4) & 0x0F0F0F0Fu) | ((x & 0x0F0F0F0Fu) << 4);
@@ -87,6 +87,28 @@ interface ITexture3D
 }
 
 extension<T: ITexelElement> Sampler2D<T> : ITexture2D
+{
+  func getSize() -> uint2
+  {
+    var width: uint;
+    var height: uint;
+    GetDimensions(width, height);
+    return uint2(width, height);
+  }
+}
+
+extension<T: ITexelElement> Texture2D<T> : ITexture2D
+{
+  func getSize() -> uint2
+  {
+    var width: uint;
+    var height: uint;
+    GetDimensions(width, height);
+    return uint2(width, height);
+  }
+}
+
+extension<T: ITexelElement> RWTexture2D<T> : ITexture2D
 {
   func getSize() -> uint2
   {

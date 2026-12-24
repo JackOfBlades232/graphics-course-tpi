@@ -13,8 +13,7 @@ BboxRenderer::BboxRenderer(CreateInfo info)
 
   if (programId == etna::ShaderProgramId::Invalid)
     programId = etna::create_program(
-      "bbox_renderer",
-      {RENDER_UTILS_SHADERS_ROOT "bbox.vert.spv", RENDER_UTILS_SHADERS_ROOT "bbox.frag.spv"});
+      "bbox_renderer", RENDER_UTILS_SLANG_SHADERS_ROOT "bbox.slang-bbox_vs-bbox_fs.escb");
 
   auto& pipelineManager = etna::get_context().getPipelineManager();
   pipeline = pipelineManager.createGraphicsPipeline(
@@ -44,13 +43,14 @@ void BboxRenderer::render(
 {
   auto programInfo = etna::get_shader_program(programId);
   auto set = etna::create_descriptor_set(
-    programInfo.getDescriptorLayoutId(0),
     cmd_buf,
-    {etna::Binding{0, matrices.genBinding()},
-     etna::Binding{1, instances.genBinding()},
-     etna::Binding{2, bboxes.genBinding()},
-     etna::Binding{8, constants.genBinding()},
-     etna::Binding{9, view_params.genBinding()}});
+    programInfo.dsetBuilder()
+      .setBuf("instanceMatrices", matrices.genBinding())
+      .setBuf("allInstances", instances.genBinding())
+      .setBuf("bboxes", bboxes.genBinding())
+      .setCbuf("constants", constants.genBinding())
+      .setCbuf("viewParams", view_params.genBinding())
+      .build());
 
   etna::RenderTargetState renderTargets{cmd_buf, std::move(rpi)};
 

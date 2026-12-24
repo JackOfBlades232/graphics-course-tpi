@@ -111,6 +111,11 @@ struct Clipmap
     return sample_clipmap_exact(geomClipmap, tc, center);
   }
 
+  func sampleNormal(tc: float2, center: float2) -> float3
+  {
+    return sample_clipmap_exact(normalClipmap, tc, center);
+  }
+
   func sampleGbuf(tc: float2, tc_ddx: float2, tc_ddy: float2, center: float2) -> Gbuf
   {
     var gbuf: Gbuf = {};

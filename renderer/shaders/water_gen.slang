@@ -42,7 +42,7 @@ func comp_conj_double(a: float4) -> float4
 
 func get_blue_noise(uv: float2) -> float2
 {
-  return 2.f * BindlessSampler2D<float2>(constants.blueNoiseTexSmp).SampleLevel(uv, 0).xy - 1.f;
+  return 2.f * BindlessSampler2D<float2>(constants.blueNoiseTexSmp).sampleLevel(uv, 0).xy - 1.f;
 }
 
 // Thanks to https://github.com/gasgiant/FFT-Ocean and his intellectual ancestors.
@@ -93,7 +93,7 @@ func jonswap(omega: float, g: float, h: float, f: float, u: float, scale: float)
   return scale * tma(omega, g, h) * alpha * g * g * oneOverOmega *
     oneOverOmega * oneOverOmega * oneOverOmega * oneOverOmega *
     exp(-1.25f * peakOmegaOverOmega * peakOmegaOverOmega * peakOmegaOverOmega * peakOmegaOverOmega) *
-    pow(abs(source.spectrumGamma), r);
+    pow(abs(water.spectrumGamma), r);
 }
 
 func donlean_banner_beta_s(x: float) -> float
@@ -111,7 +111,7 @@ func donlean_banner(theta: float, omega: float, g: float, f: float, u: float) ->
   let peakOmega = jonswap_peak_omega(g, f, u);
   let betaS = donlean_banner_beta_s(omega / peakOmega);
   let sech = 1.f / cosh(betaS * theta);
-  return betaS / 2.f / tanh(betaS * SHADER_PI) * sech * sech;
+  return betaS / 2.f / tanh(betaS * PI) * sech * sech;
 }
 
 [shader("compute")]
@@ -160,7 +160,7 @@ func indep_spectra_gen(
   let dk = TWO_PI / l;
   let k = dk * float2(offId);
   let wavenumber = length(k);
-  let theta = atan(k.y, k.x);
+  let theta = atan2(k.y, k.x);
 
   let omega = dispersion(wavenumber, G, water.spectrumDepth);
   let ddkOmega = dispersion_ddk(wavenumber, G, water.spectrumDepth);
@@ -193,7 +193,7 @@ func indep_spectra_conjugate(
   if (cascade >= WATER_CASCADE_COUNT)
     return;
 
-  let imSz = wkTex[cascade].getSize();
+  let imSz = spectraTex[cascade].getSize();
   let imCoord = int2(threadId.xy);
 
   if (imCoord.x >= imSz.x || imCoord.y >= imSz.y)
@@ -231,7 +231,7 @@ func spectra_gen(
 
   let h =
     comp_mult(initSpectrum.xy, exponent) +
-    comp_mult(initSpectrum.zw, vec2(exponent.x, -exponent.y));
+    comp_mult(initSpectrum.zw, float2(exponent.x, -exponent.y));
   let ih = float2(-h.y, h.x);
 
   let displacementX = ih * wave.x * wave.y;
@@ -262,7 +262,7 @@ groupshared float4 cache[2][WATER_CASCADE_RES];
 func double_fft(
   groupId: uint3 : SV_GroupID,
   localId: uint3 : SV_GroupThreadID,
-  buffers: RWTexture2D<float4>[WATER_FFT_BUFFER_COUNT]
+  buffers: RWTexture2D<float4>[WATER_FFT_BUFFER_COUNT],
   uniform params: WaterFFTPushConstants)
 {
   let vert = params.vert;
@@ -344,7 +344,7 @@ func extract_geodata(
   if (cascade >= WATER_CASCADE_COUNT)
     return;
 
-  let imSz = wkTex[cascade].getSize();
+  let imSz = dispDxzTex[cascade].getSize();
   let imCoord = int2(threadId.xy);
 
   if (imCoord.x >= imSz.x || imCoord.y >= imSz.y)
