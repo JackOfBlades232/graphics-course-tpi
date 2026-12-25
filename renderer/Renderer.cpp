@@ -25,7 +25,10 @@ void Renderer::initVulkan(const char* app_name, std::span<const char*> instance_
   std::vector<const char*> deviceExtensions;
   deviceExtensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
 
-  vk::PhysicalDeviceVulkan11Features featuresVulkan11{.shaderDrawParameters = true};
+  vk::PhysicalDeviceShaderDemoteToHelperInvocationFeatures featuresDemoteToHelper{
+    .shaderDemoteToHelperInvocation = true};
+  vk::PhysicalDeviceVulkan11Features featuresVulkan11{
+    .pNext = &featuresDemoteToHelper, .shaderDrawParameters = true};
 
   vk::PhysicalDeviceExtendedDynamicState2FeaturesEXT featuresExtDynState2{
     .pNext = &featuresVulkan11, .extendedDynamicState2 = true};
@@ -46,7 +49,8 @@ void Renderer::initVulkan(const char* app_name, std::span<const char*> instance_
       vk::PhysicalDeviceFeatures2{
         .pNext = &featuresDescIndexing,
         .features =
-          {.tessellationShader = true,
+          {.geometryShader = true,
+           .tessellationShader = true,
            .multiDrawIndirect = true,
            .drawIndirectFirstInstance = true,
            .depthBiasClamp = true,
@@ -97,7 +101,6 @@ void Renderer::debugInput(const Keyboard& kb, const Mouse& ms, bool mouse_captur
   if (kb[KeyboardKey::kB] == ButtonState::Falling)
   {
     const int retval = std::system("cd " GRAPHICS_COURSE_ROOT "/build"
-                                   " && cmake --build . --target renderer_shaders"
                                    " && cmake --build . --target renderer_slang_shaders"
                                    " && cmake --build . --target render_utils_slang_shaders"
                                    " && cmake --build . --target render_components_slang_shaders");

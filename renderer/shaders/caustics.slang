@@ -51,13 +51,13 @@ func sample_cascade(
   let uv = world_planar_pos / l;
 
   var data: Cascade = {};
-  data.disp = displacement[cid].Sample(uv);
-  let derivatives = derivatives[cid].Sample(uv);
+  data.disp = displacement[cid].SampleLevel(uv, 0);
+  let derivatives = derivatives[cid].SampleLevel(uv, 0);
   data.dydx = derivatives.x;
   data.dydz = derivatives.y;
   data.dxdx = derivatives.z;
   data.dzdz = derivatives.w;
-  data.turbulence = turbulence[cid].Sample(uv);
+  data.turbulence = turbulence[cid].SampleLevel(uv, 0);
 
   return data;
 }

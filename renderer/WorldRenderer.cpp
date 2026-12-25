@@ -1596,20 +1596,21 @@ void WorldRenderer::renderScene(vk::CommandBuffer cmd_buf, SceneRenderPassInfo&&
         {});
 
       cmd_buf.bindPipeline(vk::PipelineBindPoint::eGraphics, pipe.getVkPipeline());
+      bindBindless(cmd_buf, pipe.getVkPipelineLayout(), vk::PipelineBindPoint::eGraphics);
 
       auto [offset, count] = sceneMgr->getWaterIndirectCommandsSubrange();
 
       cmd_buf.pushConstants<TesshquadParams>(
         pipe.getVkPipelineLayout(),
-        vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eTessellationControl,
+        vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eTessellationControl |
+          vk::ShaderStageFlagBits::eTessellationEvaluation | vk::ShaderStageFlagBits::eFragment,
         0,
         TesshquadParams{
           .firstLevelChunks = WATER_TESSHQUAD_FIRST_LEVEL_CHUNKS,
           .otherLevelsChunks = WATER_TESSHQUAD_OTHER_LEVELS_CHUNKS,
           .chunksLevelDim = WATER_TESSHQUAD_CHUNKS_LEVEL_DIM,
           .chunkTessellationFactor = WATER_TESSHQUAD_CHUNK_TESSELLATION_FACTOR,
-          .levelCount = WATER_TESSHQUAD_LEVEL_COUNT,
-          .chunksInstBase = shader_uint(sceneMgr->getIndirectCommands()[offset].firstInstance)});
+          .levelCount = WATER_TESSHQUAD_LEVEL_COUNT});
 
       cmd_buf.drawIndexedIndirect(
         srpi.vctx->indirectDrawBuf.get(),
@@ -1912,6 +1913,11 @@ void WorldRenderer::renderWorld(
             0,
             {set.getVkSet()},
             {});
+          bindBindless(
+            cmd_buf,
+            waterInitalSpectraGenerate.getVkPipelineLayout(),
+            vk::PipelineBindPoint::eCompute);
+
           cmd_buf.bindPipeline(
             vk::PipelineBindPoint::eCompute, waterInitalSpectraGenerate.getVkPipeline());
           cmd_buf.dispatch(
@@ -2544,34 +2550,48 @@ void WorldRenderer::renderWorld(
 
       const auto& ls = sceneMgr->getLights();
 
-      auto transferMat = [this, &cmd_buf](auto lid, const ViewContext& ctx) {
-        auto programInfo = etna::get_shader_program("transfer_light_matrix");
-        auto set = etna::create_descriptor_set(
-          cmd_buf,
-          programInfo.dsetBuilder()
-            .setBuf("lightMats", lightMatricesBuf.genBinding())
-            .setCbuf("viewParams", ctx.viewParamsBuf.get().genBinding())
-            .setBuf("viewData", ctx.viewDataBuf.genBinding())
-            .build());
-        etna::flush_barriers(cmd_buf);
+      auto transferMat =
+        [this, &cmd_buf, prevWrites = false](auto lid, const ViewContext& ctx) mutable {
+          if (std::exchange(prevWrites, true))
+          {
+            emit_barriers(
+              cmd_buf,
+              {vk::BufferMemoryBarrier2{
+                .srcStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+                .srcAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
+                .dstStageMask = vk::PipelineStageFlagBits2::eComputeShader,
+                .dstAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
+                .buffer = lightMatricesBuf.get(),
+                .size = sizeof(LightMatrices)}});
+          }
 
-        cmd_buf.bindDescriptorSets(
-          vk::PipelineBindPoint::eCompute,
-          transferLightMatrixPipeline.getVkPipelineLayout(),
-          0,
-          {set.getVkSet()},
-          {});
+          auto programInfo = etna::get_shader_program("transfer_light_matrix");
+          auto set = etna::create_descriptor_set(
+            cmd_buf,
+            programInfo.dsetBuilder()
+              .setBuf("lightMats", lightMatricesBuf.genBinding())
+              .setCbuf("viewParams", ctx.viewParamsBuf.get().genBinding())
+              .setBuf("viewData", ctx.viewDataBuf.genBinding())
+              .build());
+          etna::flush_barriers(cmd_buf);
 
-        cmd_buf.bindPipeline(
-          vk::PipelineBindPoint::eCompute, transferLightMatrixPipeline.getVkPipeline());
-        cmd_buf.pushConstants<shader_uint>(
-          transferLightMatrixPipeline.getVkPipelineLayout(),
-          vk::ShaderStageFlagBits::eCompute,
-          0,
-          shader_uint(lid));
+          cmd_buf.bindDescriptorSets(
+            vk::PipelineBindPoint::eCompute,
+            transferLightMatrixPipeline.getVkPipelineLayout(),
+            0,
+            {set.getVkSet()},
+            {});
 
-        cmd_buf.dispatch(1, 1, 1);
-      };
+          cmd_buf.bindPipeline(
+            vk::PipelineBindPoint::eCompute, transferLightMatrixPipeline.getVkPipeline());
+          cmd_buf.pushConstants<shader_uint>(
+            transferLightMatrixPipeline.getVkPipelineLayout(),
+            vk::ShaderStageFlagBits::eCompute,
+            0,
+            shader_uint(lid));
+
+          cmd_buf.dispatch(1, 1, 1);
+        };
 
       // @TODO: cull lights outside of frustum. Maybe also draw sm-s on demand?
 

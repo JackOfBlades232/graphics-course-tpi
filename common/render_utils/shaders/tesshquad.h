@@ -11,7 +11,6 @@ struct TesshquadParams
   shader_uint chunksLevelDim;
   shader_uint chunkTessellationFactor;
   shader_uint levelCount;
-  shader_uint chunksInstBase;
 };
 
 #endif // TESSHQUAD_H_INCLUDED
