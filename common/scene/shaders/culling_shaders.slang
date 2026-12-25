@@ -92,7 +92,7 @@ func calculate_depth_bounds(
 
   let globId = threadId.x;
   let locId = localThreadId.x;
-  let localFirstElem = globId * CALC_DEPTH_BOUNDS_ELEMS_PER_THREAD;
+  let localFirstElem = min(globId * CALC_DEPTH_BOUNDS_ELEMS_PER_THREAD, dsize);
   let localElemCount = min(CALC_DEPTH_BOUNDS_ELEMS_PER_THREAD, dsize - localFirstElem);
 
   var mm = MinMax(FLT_MAX, -FLT_MAX);

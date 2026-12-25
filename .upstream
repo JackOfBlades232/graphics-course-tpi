@@ -92,7 +92,7 @@ v Migrate a serious feature
   - Migrate render utils
     - Collect everything
     - Use constants.hpp in cpu code
-  - Purge glsl
+  v Purge glsl
 - Shipping-qual implementation
   - Redesign everything with better architecture
   - Error handling
