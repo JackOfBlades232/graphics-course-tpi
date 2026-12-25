@@ -34,6 +34,10 @@ func bbox_vs(
   let instMat = get_inst_matrix(inst, instanceMatrices, constants);
   let bbox = get_inst_bbox(inst, bboxes);
 
+  let unjitteredProjView = mul(
+    viewParams.mProjView,
+    translation4x4(-2.f * float3(viewParams.subpixelUvJitterX, viewParams.subpixelUvJitterY, 0.f)));
+
   let vs: float4[8] = {
     bbox.min,
     float4(bbox.max.x, bbox.min.y, bbox.min.z, 1.f),
@@ -47,7 +51,7 @@ func bbox_vs(
   let edge = EDGES[vid / 2];
   let finalVid = (vid % 2 == 1) ? edge.y : edge.x;
 
-  output.pos = mul(mul(vs[finalVid], instMat), viewParams.mProjView);
+  output.pos = mul(mul(vs[finalVid], instMat), unjitteredProjView);
   // @TEST
   if (flagset(inst.flags, InstanceFlags.WATER_CHUNK))
     output.pos = float4(-999.f, -999.f, -999.f, 1.f);
